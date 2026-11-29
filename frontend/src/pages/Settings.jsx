@@ -18,6 +18,11 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Toast from "../components/Toast.jsx";
 import useSettings from "../hooks/useSettings.js";
 
+// The profile in use goes first; the rest keep their order (by name from the API).
+// Array.sort is stable, so only the active one moves.
+const activeFirst = (list) =>
+    [...list].sort((a, b) => Number(Boolean(b.is_active)) - Number(Boolean(a.is_active)));
+
 function Settings() {
     // Data + CRUD from hook
     const {
@@ -154,7 +159,7 @@ function Settings() {
 
             {/* Profile list */}
             <div className="profile-list">
-                {profiles.map((profile) => (
+                {activeFirst(profiles).map((profile) => (
                     <ProfileCard
                         key={profile.id}
                         profile={profile}
