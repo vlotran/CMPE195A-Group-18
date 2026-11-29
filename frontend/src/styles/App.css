@@ -47,14 +47,22 @@
   padding: 24px;
 }
 
+/* Same columns and gap as .sensor-chart-grid (sensorChart.css), so each card
+   lines up with the chart below it and the rows fill the full width */
 .card-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
 }
 
 /* second row of cards: water chemistry (pH, TDS, water temperature) */
 .card-grid + .card-grid {
-  margin-top: 24px;
+  margin-top: 20px;
+}
+
+/* charts drop to one column at 900px; cards stay three across until phone width */
+@media (max-width: 520px) {
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
 }
