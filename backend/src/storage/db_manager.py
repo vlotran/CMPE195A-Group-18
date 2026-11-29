@@ -17,6 +17,9 @@ from backend.src.utils.logger import logger
 # (table, column, column definition)
 ADDED_COLUMNS = [
     ("sensor_readings", "aqi_score", "INTEGER"),
+    ("sensor_readings", "tds_ppm", "REAL"),
+    ("sensor_readings", "ec", "REAL"),
+    ("sensor_readings", "water_temperature", "REAL"),
     ("threshold_configurations", "pressure_min", "REAL NOT NULL DEFAULT 990"),
     ("threshold_configurations", "pressure_max", "REAL NOT NULL DEFAULT 1030"),
     ("threshold_configurations", "aqi_min", "REAL NOT NULL DEFAULT 1"),
@@ -72,6 +75,7 @@ class DatabaseManager:
 
                 await db.executescript(schema_sql)
                 await self._migrate_alert_severity(db, schema_sql)
+                await self._migrate_sensor_types(db, schema_sql)
                 await db.commit()
 
             logger.success(f" Database initialized: {self.db_path}")
@@ -208,6 +212,40 @@ class DatabaseManager:
         await db.execute("DROP TABLE alerts_old")
         logger.info("Migrated: alert severity renamed to normal|warning|danger")
 
+    async def _migrate_sensor_types(self, db, schema_sql: str):
+        """
+        NEW: the TDS/EC sensor stores rows as sensor_type 'ec'. The CHECK on an
+        older sensor_readings table only allows bme280|bme680|ph, and SQLite
+        can't change a CHECK in place, so rebuild the table once, keeping all rows
+        (same steps as _migrate_alert_severity).
+        Skipped when the table already allows 'ec'.
+        """
+        cursor = await db.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sensor_readings'"
+        )
+        row = await cursor.fetchone()
+        if not row or "'ec'" in row[0]:
+            return
+
+        await db.execute("ALTER TABLE sensor_readings RENAME TO sensor_readings_old")
+        await db.execute("DROP INDEX IF EXISTS idx_sensor_readings_timestamp")
+        await db.execute("DROP INDEX IF EXISTS idx_sensor_readings_type")
+        await db.executescript(schema_sql)
+        # _add_missing_columns already gave the old table every column listed here
+        await db.execute(
+            """
+            INSERT INTO sensor_readings
+                (id, sensor_type, temperature, humidity, pressure, gas_resistance,
+                air_quality, aqi_score, ph, tds_ppm, ec, water_temperature, timestamp)
+            SELECT
+                id, sensor_type, temperature, humidity, pressure, gas_resistance,
+                air_quality, aqi_score, ph, tds_ppm, ec, water_temperature, timestamp
+            FROM sensor_readings_old
+        """
+        )
+        await db.execute("DROP TABLE sensor_readings_old")
+        logger.info("Migrated: sensor_readings now accepts the TDS/EC sensor")
+
     #  SENSOR READINGS 
 
     async def insert_sensor_reading(
@@ -217,7 +255,7 @@ class DatabaseManager:
         Insert sensor reading into database
 
         Args:
-            sensor_type: Type of sensor (bme280, bme680, ph)
+            sensor_type: Type of sensor (bme280, bme680, ph, ec)
             data: Sensor reading data
 
         Returns:
@@ -229,8 +267,9 @@ class DatabaseManager:
                     """
                     INSERT INTO sensor_readings 
                     (sensor_type, temperature, humidity, pressure, 
-                    gas_resistance, air_quality, aqi_score, ph)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    gas_resistance, air_quality, aqi_score, ph,
+                    tds_ppm, ec, water_temperature)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     (
                         sensor_type,
@@ -241,6 +280,9 @@ class DatabaseManager:
                         data.get("air_quality"),
                         data.get("aqi_score"),  # NEW: BME680 1-4 score (was computed, never saved)
                         data.get("ph"),
+                        data.get("tds_ppm"),
+                        data.get("ec"),
+                        data.get("water_temperature"),
                     ),
                 )
                 await db.commit()

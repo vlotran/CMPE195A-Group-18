@@ -87,3 +87,14 @@
 .sensor-card.danger .sensor-value {
     color: red;
 }
+/* Display-only cards (no thresholds yet): neutral border, subtitle instead of a status pill */
+.sensor-card.info {
+    border: 1px solid rgba(var(--fg-rgb), 0.25);
+}
+
+.sensor-subtitle {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text);
+    opacity: 0.75;
+}

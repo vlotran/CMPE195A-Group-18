@@ -18,9 +18,12 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
     air_quality TEXT,
     aqi_score INTEGER,      -- BME680 air quality score: 1 Good, 2 Moderate, 3 Poor, 4 Unhealthy
     ph REAL,
+    tds_ppm REAL,           -- TDS/EC sensor: ppm on the 500 scale
+    ec REAL,                -- TDS/EC sensor: mS/cm
+    water_temperature REAL, -- DS18B20 in the reservoir, C
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
     
-    CHECK(sensor_type IN ('bme280', 'bme680', 'ph'))
+    CHECK(sensor_type IN ('bme280', 'bme680', 'ph', 'ec'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_sensor_readings_timestamp 

@@ -53,6 +53,11 @@ export function mapLatestReadingsToCurrent(latestResponse) {
 
     let pressure = null;    // NEW
     let aqiScore = null;    // NEW
+
+    // TDS/EC sensor (display only, no thresholds yet)
+    let tdsPpm = null;
+    let ec = null;
+    let waterTemperature = null;
     
     let latestTimestamp = null;
 
@@ -81,6 +86,12 @@ export function mapLatestReadingsToCurrent(latestResponse) {
             }
         }
 
+        if (row.sensor_type === "ec") {
+            tdsPpm = row.tds_ppm ?? null;
+            ec = row.ec ?? null;
+            waterTemperature = row.water_temperature ?? null;
+        }
+
         if (row.sensor_type === "ph") {
             if (row.ph !== null && row.ph !== undefined) {
                 ph = row.ph;
@@ -94,6 +105,9 @@ export function mapLatestReadingsToCurrent(latestResponse) {
         ph,
         pressure,               // NEW
         aqi_score: aqiScore,    // NEW
+        tds_ppm: tdsPpm,
+        ec,
+        water_temperature: waterTemperature,
         timestamp: latestTimestamp,
     };
 }
@@ -123,6 +137,7 @@ export function buildDashboardData({
     humidityHistory,
     phHistory,
     bme680History,   // NEW
+    ecHistory,
 }) {
     return {
         device: mapSystemStatusToDevice(systemStatus),
@@ -138,6 +153,8 @@ export function buildDashboardData({
 
             pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),     // NEW
             aqi_score: mapHistoricalRowsToMetricChart(bme680History, "aqi_score"),   // NEW
+            tds_ppm: mapHistoricalRowsToMetricChart(ecHistory, "tds_ppm"),
+            water_temperature: mapHistoricalRowsToMetricChart(ecHistory, "water_temperature"),
 
         },
     };

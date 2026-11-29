@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     use_mock_sensors: bool = False
     sensor_read_interval: int = 30  # seconds
 
+    # TDS/EC sensor (ADS1115 + DS18B20). k value from calibration in
+    # 1413 uS/cm (707 ppm) solution; recalibrate if the probe is replaced
+    ec_k_value: float = 1.3028
+    ec_ads_address: int = 0x48  # ADS1115 with ADDR tied to GND (72 decimal)
+
     # Actuator observation is opt-in per user profile. GPIO remains disabled
     # until explicitly enabled on the Raspberry Pi's repo-root .env
     actuator_profile_user_id: Optional[int] = None

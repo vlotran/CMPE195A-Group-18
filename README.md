@@ -42,6 +42,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
     + BME280: Air temperature (C), air humidity (%)
     + BME680: Air temperature (C), air humidity (%), air quality
     + Atlas Scientific EZO-pH: Water pH (0–14)
+    + Analog TDS/EC board via ADS1115 + DS18B20: Water TDS (ppm, 500 scale), EC (mS/cm) and water temperature, shown on the dashboard (no alerts yet)
 - **Live Camera:** Arducam V3 using Picamera2 to stream MJPEG to the dashboard. The browser gets a short-lived stream token, so the login token never appears in a URL. Without a camera, the widget shows "unavailable" and everything else keeps working.
 - **Data collector:** a background task in the backend reads every sensor, stores the reading, and evaluates it against every user's active profile. If a sensor's hardware is missing, that sensor falls back to mock data on its own.
 - **API:** FastAPI. Sensor data is public; profiles and alerts need a login token (`Authorization: Bearer <token>`).
@@ -60,7 +61,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - Git: any
 
 **Hardware (for live sensors, camera and physical actuator control):**
-    + Raspberry Pi 5 with I2C enabled, BME280, BME680, Atlas Scientific EZO-pH (I2C mode), and a compatible Raspberry Pi camera.
+    + Raspberry Pi 5 with I2C enabled, BME280, BME680, Atlas Scientific EZO-pH (I2C mode), an analog TDS board on an ADS1115 (I2C 0x48, A0), a DS18B20 water probe on GPIO4 (1-Wire enabled: `dtoverlay=w1-gpio,gpiopin=4`), and a compatible Raspberry Pi camera.
     + Relay outputs: fan on GPIO16 / SSR CH1, humidifier on GPIO20 / mechanical IN2, and grow light on GPIO21 / mechanical IN1. GPIO12 / SSR CH2 is unused; water-pump control is not implemented.
     + Physical outputs default to disabled. Verify wiring, relay compatibility and connected loads before setting `ACTUATOR_HARDWARE_ENABLED=True`. Without hardware, use mock mode to test software behavior.
 
@@ -180,15 +181,15 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 - **Backend:** FastAPI, Uvicorn, Pydantic v2, pydantic-settings, asyncio, Loguru
 - **Database:** SQLite via aiosqlite
 - **Auth:** scrypt password hashing and session tokens (Python standard library)
-- **Hardware:** Raspberry Pi 5; BME280, BME680, Atlas Scientific EZO-pH; Arducam V3 camera
-- **Hardware libraries:** Adafruit CircuitPython (BME280/BME680), smbus2 (EZO-pH), Picamera2 (camera)
+- **Hardware:** Raspberry Pi 5; BME280, BME680, Atlas Scientific EZO-pH, analog TDS/EC board + ADS1115, DS18B20; Arducam V3 camera
+- **Hardware libraries:** Adafruit CircuitPython (BME280/BME680), smbus2 (EZO-pH, ADS1115), Linux 1-Wire driver (DS18B20), Picamera2 (camera)
 - **Networking:** ngrok
 - **Testing / CI/CD:** pytest, ESLint, GitHub Actions, self-hosted runner + systemd on the Pi
 
 ## What's Next
 - Deploy and host the frontend at a public URL
 - Connect and calibrate the pH sensor so water pH readings are live on the Pi
-- Add peristaltic dosing pumps for pH adjustment and nutrient dosing, plus water EC and water-level sensors
+- Add peristaltic dosing pumps for pH adjustment and nutrient dosing, plus a water-level sensor; add EC thresholds and alerts
 - Consider push notifications for Warning and Danger alerts
 - Add email integration and password reset
 - Refine the dashboard typography and resolve the remaining font asset warnings

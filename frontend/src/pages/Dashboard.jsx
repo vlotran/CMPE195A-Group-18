@@ -1,8 +1,9 @@
 /**
  * Dashboard.jsx so that it can be used in both App.jsx and AppdDemo.jsx without duplication
  *
- * Displays sensor cards (Air Temperature, Air Humidity, Air Quality, Water pH)
- * and their historical charts. Air Quality comes from the BME680.
+ * Displays sensor cards (Air Temperature, Air Humidity, Air Quality, Water pH,
+ * Water TDS, Water Temp) and their historical charts. Air Quality comes from
+ * the BME680; TDS and water temperature from the TDS/EC sensor (display only).
  * Extracted from App.jsx so each page has its own component
  */
 
@@ -87,6 +88,20 @@ function Dashboard({
                     min={thresholds?.ph?.min ?? 0}
                     max={thresholds?.ph?.max ?? 0}
                 />
+                {/* Display only for now: no thresholds or alerts */}
+                <SensorCard
+                    title="Water TDS"
+                    metric="tds_ppm"
+                    value={current?.tds_ppm}
+                    subtitle={current?.ec != null ? `EC ${Number(current.ec).toFixed(2)} mS/cm` : "EC —"}
+                    hint="ppm on the 500 scale (ppm × 2 = µS/cm)"
+                />
+                <SensorCard
+                    title="Water Temp"
+                    metric="water_temperature"
+                    value={current?.water_temperature}
+                    subtitle="Reservoir"
+                />
             </section>
 
             <section className="sensor-chart-grid" style={{ marginTop: "40px" }}>
@@ -113,6 +128,18 @@ function Dashboard({
                     metric="ph"
                     data={charts?.ph?.data ?? []}
                     timestamps={charts?.ph?.timestamps ?? []}
+                />
+                <SensorChart
+                    title="Water TDS Chart (ppm, 500 scale)"
+                    metric="tds_ppm"
+                    data={charts?.tds_ppm?.data ?? []}
+                    timestamps={charts?.tds_ppm?.timestamps ?? []}
+                />
+                <SensorChart
+                    title="Water Temperature Chart"
+                    metric="water_temperature"
+                    data={charts?.water_temperature?.data ?? []}
+                    timestamps={charts?.water_temperature?.timestamps ?? []}
                 />
             </section>
         </main>
