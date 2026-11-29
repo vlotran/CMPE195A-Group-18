@@ -80,6 +80,11 @@ const MOCK_CHARTS = {
     water_temperature: { data: [19.2, 19.5, 19.9, 20.1, 19.8, 19.9] },
 };
 
+// The profile in use goes first; the rest keep their order (by name from the API).
+// Array.sort is stable, so only the active one moves.
+const activeFirst = (list) =>
+    [...list].sort((a, b) => Number(Boolean(b.is_active)) - Number(Boolean(a.is_active)));
+
 function AppDemo() {
     // Tab state
     const [activeTab, setActiveTab] = useState("dashboard");
@@ -239,7 +244,7 @@ function AppDemo() {
                         </div>
 
                         <div className="profile-list">
-                            {profiles.map((profile) => (
+                            {activeFirst(profiles).map((profile) => (
                                 <ProfileCard
                                     key={profile.id}
                                     profile={profile}
