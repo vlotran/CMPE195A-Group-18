@@ -24,6 +24,10 @@ ADDED_COLUMNS = [
     ("threshold_configurations", "pressure_max", "REAL NOT NULL DEFAULT 1030"),
     ("threshold_configurations", "aqi_min", "REAL NOT NULL DEFAULT 1"),
     ("threshold_configurations", "aqi_max", "REAL NOT NULL DEFAULT 2"),
+    ("threshold_configurations", "tds_min", "REAL NOT NULL DEFAULT 600"),
+    ("threshold_configurations", "tds_max", "REAL NOT NULL DEFAULT 900"),
+    ("threshold_configurations", "water_temp_min", "REAL NOT NULL DEFAULT 18"),
+    ("threshold_configurations", "water_temp_max", "REAL NOT NULL DEFAULT 22"),
     ("alerts", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
     # NEW: "deleting" an alert hides it from the user but keeps the row as history
     ("alerts", "is_dismissed", "BOOLEAN NOT NULL DEFAULT 0"),
@@ -36,8 +40,12 @@ LEGACY_CONFIG_TABLE = "threshold_configurations_legacy"
 # columns copied from a template into a new user's profile
 PROFILE_COLUMNS = (
     "name, description, ph_min, ph_max, temp_min, temp_max, "
-    "humidity_min, humidity_max, pressure_min, pressure_max, aqi_min, aqi_max, is_active"
+    "humidity_min, humidity_max, pressure_min, pressure_max, aqi_min, aqi_max, "
+    "tds_min, tds_max, water_temp_min, water_temp_max, is_active"
 )
+
+# water thresholds added after users already had profiles
+WATER_THRESHOLD_COLUMNS = ("tds_min", "tds_max", "water_temp_min", "water_temp_max")
 
 
 class DatabaseManager:
@@ -71,9 +79,14 @@ class DatabaseManager:
                 # The schema now creates indexes on user_id columns, which would
                 # fail on an old table that doesn't have them yet.
                 await self._migrate_configurations_per_user(db)  
+                adding_water_thresholds = await self._lacks_column(
+                    db, "threshold_configurations", "tds_min"
+                )
                 await self._add_missing_columns(db)
 
                 await db.executescript(schema_sql)
+                if adding_water_thresholds:
+                    await self._fill_water_thresholds_from_templates(db)
                 await self._migrate_alert_severity(db, schema_sql)
                 await self._migrate_sensor_types(db, schema_sql)
                 await db.commit()
@@ -127,6 +140,35 @@ class DatabaseManager:
                 values,
             )
             await db.commit()
+
+    async def _lacks_column(self, db, table: str, column: str) -> bool:
+        """True when the table exists but doesn't have the column yet."""
+        cursor = await db.execute(f"PRAGMA table_info({table})")
+        existing = {row[1] for row in await cursor.fetchall()}
+        return bool(existing) and column not in existing
+
+    async def _fill_water_thresholds_from_templates(self, db):
+        """
+        NEW: profiles users already had got the column DEFAULTs (600-900 ppm,
+        18-22 C) when the water columns were added. Give each one copied from a
+        template (same name) that template's plant-specific values instead.
+        Runs once, right after the columns are added; profiles users named
+        themselves keep the defaults.
+        """
+        sets = ", ".join(
+            f"{c} = (SELECT t.{c} FROM threshold_configurations t "
+            f"WHERE t.user_id IS NULL AND t.name = threshold_configurations.name)"
+            for c in WATER_THRESHOLD_COLUMNS
+        )
+        cursor = await db.execute(
+            f"""
+            UPDATE threshold_configurations SET {sets}
+            WHERE user_id IS NOT NULL AND name IN (
+                SELECT name FROM threshold_configurations WHERE user_id IS NULL
+            )
+            """
+        )
+        logger.info(f"Migrated: water TDS/temperature ranges set on {cursor.rowcount} profiles")
 
     async def _add_missing_columns(self, db):
         """
@@ -622,8 +664,9 @@ class DatabaseManager:
                     INSERT INTO threshold_configurations
                     (user_id, name, description, ph_min, ph_max, temp_min, temp_max,
                         humidity_min, humidity_max,
-                        pressure_min, pressure_max, aqi_min, aqi_max)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        pressure_min, pressure_max, aqi_min, aqi_max,
+                        tds_min, tds_max, water_temp_min, water_temp_max)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     (
                         user_id,
@@ -641,6 +684,12 @@ class DatabaseManager:
                         config_data["pressure_max"],
                         config_data["aqi_min"],
                         config_data["aqi_max"],
+
+                        # Water thresholds (models.py supplies defaults if omitted)
+                        config_data["tds_min"],
+                        config_data["tds_max"],
+                        config_data["water_temp_min"],
+                        config_data["water_temp_max"],
                     ),
                 )
                 await db.commit()

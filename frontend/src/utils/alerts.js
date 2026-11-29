@@ -15,6 +15,8 @@ const METRIC_LABEL = {
     ph: "pH",
     pressure: "Air Pressure",
     aqi_score: "Air Quality",
+    tds_ppm: "Water TDS",
+    water_temperature: "Water Temperature",
 };
 
 export function formatAlertMessage(message) {
@@ -24,7 +26,9 @@ export function formatAlertMessage(message) {
     const [whole, sensor, metric, verb] = m;
     const label = METRIC_LABEL[metric] ?? metric;
     
-    // pH is its own sensor, so "pH (PH)" would be redundant
-    const who = sensor.toLowerCase() === metric.toLowerCase() ? label : `${label} (${sensor.toUpperCase()})`;
+    // pH is its own sensor, so "pH (PH)" would be redundant; the TDS/EC sensor
+    // only reports water metrics, so its name adds nothing either
+    const s = sensor.toLowerCase();
+    const who = s === metric.toLowerCase() || s === "ec" ? label : `${label} (${sensor.toUpperCase()})`;
     return `${who} ${verb}${message.slice(whole.length)}`;
 }

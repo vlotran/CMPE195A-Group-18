@@ -89,6 +89,13 @@ CREATE TABLE IF NOT EXISTS threshold_configurations (
     -- Air quality score thresholds (1-4, BME680; lower is better)
     aqi_min REAL NOT NULL DEFAULT 1,
     aqi_max REAL NOT NULL DEFAULT 2,
+
+    -- Water TDS thresholds (ppm, 500 scale) and water temperature (Celsius),
+    -- from the TDS/EC sensor + DS18B20
+    tds_min REAL NOT NULL DEFAULT 600,
+    tds_max REAL NOT NULL DEFAULT 900,
+    water_temp_min REAL NOT NULL DEFAULT 18,
+    water_temp_max REAL NOT NULL DEFAULT 22,
     
     -- Only one configuration is active at a time
     is_active BOOLEAN DEFAULT 0,
@@ -255,6 +262,33 @@ VALUES
     ('Strawberry', 
         'Optimal ranges for strawberries', 
         5.5, 6.5, 18, 24, 60, 80, 0);
+
+
+-- Water TDS (ppm, 500 scale = EC mS/cm x 500) and water temperature (C) for each
+-- template. Plant EC ranges: Oklahoma State University Extension, "Electrical
+-- Conductivity and pH Guide for Hydroponics". The sensor reads up to ~1000 ppm,
+-- so Tomato and the top of Spinach/Strawberry are past what it can measure.
+-- Runs on every start: templates belong to the system, so this keeps them current.
+UPDATE threshold_configurations SET tds_min = 600,  tds_max = 900,  water_temp_min = 18, water_temp_max = 22
+    WHERE user_id IS NULL AND name = 'Standard Hydroponic Range';
+UPDATE threshold_configurations SET tds_min = 500,  tds_max = 1000, water_temp_min = 16, water_temp_max = 26
+    WHERE user_id IS NULL AND name = 'Wide Tolerance Range';
+UPDATE threshold_configurations SET tds_min = 650,  tds_max = 850,  water_temp_min = 19, water_temp_max = 21
+    WHERE user_id IS NULL AND name = 'Precision Control';
+UPDATE threshold_configurations SET tds_min = 500,  tds_max = 800,  water_temp_min = 20, water_temp_max = 24
+    WHERE user_id IS NULL AND name = 'Warm Climate / Summer';
+UPDATE threshold_configurations SET tds_min = 650,  tds_max = 950,  water_temp_min = 16, water_temp_max = 20
+    WHERE user_id IS NULL AND name = 'Cool Climate / Winter';
+UPDATE threshold_configurations SET tds_min = 600,  tds_max = 900,  water_temp_min = 18, water_temp_max = 22
+    WHERE user_id IS NULL AND name = 'Lettuce';
+UPDATE threshold_configurations SET tds_min = 1000, tds_max = 2000, water_temp_min = 20, water_temp_max = 24
+    WHERE user_id IS NULL AND name = 'Tomato';
+UPDATE threshold_configurations SET tds_min = 500,  tds_max = 800,  water_temp_min = 20, water_temp_max = 24
+    WHERE user_id IS NULL AND name = 'Basil';
+UPDATE threshold_configurations SET tds_min = 900,  tds_max = 1150, water_temp_min = 16, water_temp_max = 20
+    WHERE user_id IS NULL AND name = 'Spinach';
+UPDATE threshold_configurations SET tds_min = 900,  tds_max = 1100, water_temp_min = 18, water_temp_max = 22
+    WHERE user_id IS NULL AND name = 'Strawberry';
 
 
 -- SYSTEM SETTINGS

@@ -41,6 +41,15 @@ export function mapActiveConfigToThresholds(config) {
             min: config?.aqi_min ?? 0,
             max: config?.aqi_max ?? 0,
         },
+        // Water: TDS (ppm, 500 scale) and water temperature (C)
+        tds_ppm: {
+            min: config?.tds_min ?? 0,
+            max: config?.tds_max ?? 0,
+        },
+        water_temperature: {
+            min: config?.water_temp_min ?? 0,
+            max: config?.water_temp_max ?? 0,
+        },
     };
 }
 

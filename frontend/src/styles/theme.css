@@ -41,6 +41,8 @@
     --metric-ph: #67e8f9;          
     --metric-pressure: #a78bfa;    
     --metric-aqi: #f472b6;         
+    --metric-tds: #a78bfa;
+    --metric-water-temp: #38bdf8;
 }
 
 /*  Light theme */
@@ -72,6 +74,8 @@
     --metric-ph: #0891b2;
     --metric-pressure: #7c3aed;    
     --metric-aqi: #db2777;         
+    --metric-tds: #7c3aed;
+    --metric-water-temp: #0284c7;
 }
 
 /* Theme change reveal (ThemeContext.jsx) */

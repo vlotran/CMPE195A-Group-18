@@ -5,7 +5,8 @@
  * Props:
  *  - profile: {id, name, description, ph_min, ph_max, temp_min, temp_max
  *              humidity_min, humidity_max,
- *              aqi_min, aqi_max,  
+ *              aqi_min, aqi_max,  tds_min, tds_max,
+ *              water_temp_min, water_temp_max,
  *              is_active}
  *  - onEdit(profile)
  *  - onDuplicate(profile)
@@ -98,6 +99,20 @@ function ProfileCard({profile, onEdit, onDuplicate, onUse, onDelete}) {
                 <div className="threshold-item aqi">
                     <div className="threshold-label">Air Quality Score</div>
                     <div className="threshold-range">{profile.aqi_min ?? "--"} - {profile.aqi_max ?? "--"}</div>
+                </div>
+
+                <div className="threshold-item tds">
+                    <div className="threshold-label">Water TDS</div>
+                    <div className="threshold-range">{profile.tds_min ?? "--"} - {profile.tds_max ?? "--"} ppm</div>
+                </div>
+
+                <div className="threshold-item water-temp">
+                    <div className="threshold-label">Water Temperature</div>
+                    <div className="threshold-range">
+                        {profile.water_temp_min == null ? "--" : (
+                            <>{fmtTemp(profile.water_temp_min, tempUnit)}° – {fmtTemp(profile.water_temp_max, tempUnit)}{tempSymbol(tempUnit)}</>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

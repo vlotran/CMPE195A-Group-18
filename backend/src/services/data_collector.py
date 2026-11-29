@@ -35,6 +35,7 @@ METRIC_UNITS = {
     "ph": "",
     "pressure": " hPa",   # NEW
     "aqi_score": "",      # NEW
+    "tds_ppm": " ppm",
 }
 
 # NEW: metrics that should only be checked on one sensor. The BME280 also reports
@@ -42,6 +43,8 @@ METRIC_UNITS = {
 METRIC_SENSORS = {
     "pressure": {"bme680"},
     "aqi_score": {"bme680"},
+    "tds_ppm": {"ec"},
+    "water_temperature": {"ec"},
 }
 
 # Same names the dashboard shows (frontend/src/utils/alerts.js)
@@ -51,7 +54,12 @@ METRIC_LABELS = {
     "ph": "pH",
     "pressure": "Air Pressure",
     "aqi_score": "Air Quality",
+    "tds_ppm": "Water TDS",
+    "water_temperature": "Water Temperature",
 }
+
+# Metrics stored in Celsius; alert text shows both scales
+TEMP_METRICS = {"temperature", "water_temperature"}
 
 def _c_to_f(c: float) -> float:
     """Absolute temp conversion. Not for spanning"""
@@ -59,17 +67,20 @@ def _c_to_f(c: float) -> float:
 
 def _fmt_value(metric:str, value:float) -> str:
     """Format a reading for an alert message, both scales for temp"""
-    if metric == "temperature":
+    if metric in TEMP_METRICS:
         return f"{value:.1f} °C ({_c_to_f(value):.1f} °F)"
     
-    if metric == "aqi_score":
-        return f"{value:.0f}"   # NEW: whole-number score (1-4), not "3.0"
+    if metric in ("aqi_score", "tds_ppm"):
+        # whole numbers: score 1-4, and ppm ("715 ppm", not "715.0 ppm")
+        return f"{value:.0f}{METRIC_UNITS.get(metric, '')}"
     return f"{value:.1f}{METRIC_UNITS.get(metric, '')}"
     
 def _sensor_name(t) -> str:
     """'BME280 Sensor'; the pH sensor is named after its metric, so 'pH Sensor'."""
     if t.sensor_type == t.metric:
         return f"{METRIC_LABELS.get(t.metric, t.metric)} Sensor"
+    if t.sensor_type == "ec":
+        return "TDS/EC Sensor"
     return f"{t.sensor_type.upper()} Sensor"
 
 
@@ -147,12 +158,14 @@ def build_danger_email(transitions: list, dashboard_url: str = "") -> tuple[str,
 
 def _fmt_range(metric: str, lo: float, hi: float) -> str:
     """Format a threshold range for an alert message."""
-    if metric == "temperature":
+    if metric in TEMP_METRICS:
         return (
             f"{lo:.1f}-{hi:.1f}°C / "
             f"{_c_to_f(lo):.1f}-{_c_to_f(hi):.1f}°F"
         )
     unit = METRIC_UNITS.get(metric, "")
+    if metric == "tds_ppm":
+        return f"{lo:.0f}-{hi:.0f}{unit}"
     return f"{lo:.1f}-{hi:.1f}{unit}"
 
 class DataCollector:
@@ -398,7 +411,8 @@ class DataCollector:
 
                 # A sensor may report several metrics (BME280: temp + humidity)
                 for metric in METRIC_BOUNDS:
-                    if metric not in data:
+                    # None: the sensor ran but this value is missing (e.g. no DS18B20)
+                    if data.get(metric) is None:
                         continue
                     # skip metrics this sensor isn't the source of
                     allowed = METRIC_SENSORS.get(metric)
