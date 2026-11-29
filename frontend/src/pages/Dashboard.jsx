@@ -56,8 +56,8 @@ function Dashboard({
                 />
             </section>
 
-            {/* Sensor Cards */}
-            <section className="card-grid">
+            {/* Sensor Cards: air on the first row, water chemistry on the second */}
+            <section className="card-grid" aria-label="Air">
                 <SensorCard
                     title="Air Temperature"
                     metric="temperature"
@@ -81,6 +81,9 @@ function Dashboard({
                     min={thresholds?.aqi_score?.min ?? 0}
                     max={thresholds?.aqi_score?.max ?? 0}
                 />
+            </section>
+
+            <section className="card-grid card-grid-water" aria-label="Water chemistry">
                 <SensorCard
                     title="Water pH"
                     metric="ph"
