@@ -53,3 +53,8 @@
   gap: 24px;
   justify-content: center;
 }
+
+/* second row of cards: water chemistry (pH, TDS, water temperature) */
+.card-grid + .card-grid {
+  margin-top: 24px;
+}
