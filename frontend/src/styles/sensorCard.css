@@ -1,6 +1,10 @@
 .sensor-card {
-    width: 150px;
-    height: 150px;
+    /* fills its grid column (App.css .card-grid) instead of a fixed 150px.
+       border-box + 210px keeps the old height (150px content + 30px padding) */
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 210px;
     padding: 30px;
     border-radius: 16px;
     background: rgba(var(--fg-rgb), 0.05);   
