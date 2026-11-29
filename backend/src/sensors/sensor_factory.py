@@ -24,6 +24,12 @@ SENSOR_SPECS = {
         "real_module": ".hardware.ph", "real_class": "PHReal",
         "mock_module": ".mock.ph_mock", "mock_class": "PHMock",
     },
+
+    # TDS/EC + water temperature (ADS1115 + DS18B20)
+    "ec": {
+        "real_module": ".hardware.ec", "real_class": "ECReal",
+        "mock_module": ".mock.ec_mock", "mock_class": "ECMock",
+    },
 }
 class SensorFactory:
     """Factory for creating sensor instances"""

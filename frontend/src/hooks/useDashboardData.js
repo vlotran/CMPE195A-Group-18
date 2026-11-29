@@ -42,6 +42,7 @@ export default function useDashboardData() {
                     humidityHistory,
                     phHistory,
                     bme680History,   // NEW: pressure + air quality score
+                    ecHistory,       // TDS (ppm) + water temperature
                 ] = await Promise.all([
                     fetchSystemStatus(),
                     fetchLatestReadings(),
@@ -53,6 +54,7 @@ export default function useDashboardData() {
                     fetchHistoricalData({ sensorType: "ph",     hours: 24, limit: 3000 }),
                     // NEW: one BME680 fetch feeds both new charts
                     fetchHistoricalData({ sensorType: "bme680", hours: 24, limit: 3000 }),
+                    fetchHistoricalData({ sensorType: "ec",     hours: 24, limit: 3000 }),
                 ]);
 
                 // Transform data
@@ -74,6 +76,8 @@ export default function useDashboardData() {
                     // air pressure and aqi from BME680
                     pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),
                     aqi_score: mapHistoricalRowsToMetricChart(bme680History, "aqi_score"),
+                    tds_ppm: mapHistoricalRowsToMetricChart(ecHistory, "tds_ppm"),
+                    water_temperature: mapHistoricalRowsToMetricChart(ecHistory, "water_temperature"),
                 });
             } catch (err) {
                 console.error(err);

@@ -93,10 +93,10 @@ async def get_historical_data(
     """
     try:
         # Validate sensor_type if provided
-        if sensor_type and sensor_type not in ["bme280", "bme680", "ph"]:
+        if sensor_type and sensor_type not in ["bme280", "bme680", "ph", "ec"]:
             raise HTTPException(
                 status_code=400,
-                detail=f"Invalid sensor_type. Must be one of: bme280, bme680, ph",
+                detail="Invalid sensor_type. Must be one of: bme280, bme680, ph, ec",
             )
 
         data = await db_manager.get_historical_data(

@@ -5,11 +5,14 @@ import { toDisplayTemp, tempSymbol } from "../utils/units.js";
 import { pickBucketMs, bucketSeries, splitAtGaps } from "../utils/downsample.js";   // NEW
 
 // Suffix for non-temperature metrics; temperature comes from the context
-const UNIT_LABEL = { humidity: "%", ph: "", pressure: " hPa", aqi_score: "" };
+const UNIT_LABEL = { humidity: "%", ph: "", pressure: " hPa", aqi_score: "", tds_ppm: " ppm" };
+
+// Metrics stored in Celsius and shown in the user's chosen unit
+const TEMP_METRICS = new Set(["temperature", "water_temperature"]);
 
 // NEW: the y-axis column is 42px wide, too narrow for "1013.3 hPa", so pressure
 // axis labels show the number only (the unit is in the chart title, tooltip and footer)
-const AXIS_HIDE_UNIT = new Set(["pressure"]);
+const AXIS_HIDE_UNIT = new Set(["pressure", "tds_ppm"]);
 
 // Chart vertical padding (in viewBox %)
 const TOP_PADDING = 15;
@@ -65,7 +68,8 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
         setIsExpanded((prev) => !prev);
     };
 
-    const unit = metric === "temperature" ? tempSymbol(tempUnit) : UNIT_LABEL[metric] ?? "";
+    const isTemp = TEMP_METRICS.has(metric);
+    const unit = isTemp ? tempSymbol(tempUnit) : UNIT_LABEL[metric] ?? "";
     const axisUnit = AXIS_HIDE_UNIT.has(metric) ? "" : unit;  
 
     // Trim float noise from conversion (82.49000000000001)
@@ -80,7 +84,7 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
     const raw = useMemo(() => {
         // Convert once, up front. The chart only displays, no threshold logic
         const values =
-            metric === "temperature" ? data.map((c) => toDisplayTemp(c, tempUnit)) : data;
+            isTemp ? data.map((c) => toDisplayTemp(c, tempUnit)) : data;
         const times = timestamps.map(parseUtc);
 
         const hasData = values.length > 0;
@@ -100,7 +104,7 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
             rangeStart: timestamps[0],
             rangeEnd: timestamps[timestamps.length - 1],
         };
-    }, [data, timestamps, metric, tempUnit]);
+    }, [data, timestamps, isTemp, tempUnit]);
 
     const plot = useMemo(() => {
         const { values, times, minValue, maxValue, tStart, tEnd } = raw;

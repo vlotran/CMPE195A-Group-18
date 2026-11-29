@@ -64,6 +64,9 @@ const MOCK_CURRENT = {
     ph: 6.9,
     pressure: 1013.25,   
     aqi_score: 3,       
+    tds_ppm: 715,
+    ec: 1.43,
+    water_temperature: 19.9,
 };
 
 /** Mock chart history */
@@ -73,6 +76,8 @@ const MOCK_CHARTS = {
     ph:          { data: [4.0, 6.1, 6.3, 6.5, 6.4] },
     pressure:    { data: [1011.2, 1012.0, 1013.4, 1012.8, 1014.1, 1013.25] },   
     aqi_score:   { data: [1, 1, 2, 2, 3, 2, 3] },                              
+    tds_ppm:     { data: [690, 702, 715, 709, 721, 715] },
+    water_temperature: { data: [19.2, 19.5, 19.9, 20.1, 19.8, 19.9] },
 };
 
 function AppDemo() {
