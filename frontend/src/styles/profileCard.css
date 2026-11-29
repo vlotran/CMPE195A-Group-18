@@ -122,7 +122,9 @@
 .threshold-item.temp .threshold-range,
 .threshold-item.hum .threshold-range,
 .threshold-item.pressure .threshold-range,   
-.threshold-item.aqi .threshold-range {    
+.threshold-item.aqi .threshold-range,
+.threshold-item.tds .threshold-range,
+.threshold-item.water-temp .threshold-range {    
     color: var(--accent);
 }
 

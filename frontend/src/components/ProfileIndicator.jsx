@@ -43,6 +43,12 @@ function ProfileIndicator({ profile, onManage }) {
         },
         { key: "hum", label: "Humidity", value: range(profile.humidity_min, profile.humidity_max, " %") },
         { key: "aqi", label: "Air Quality",   /* same as the card title; "Score" wrapped on phones */ value: range(profile.aqi_min, profile.aqi_max) },
+        { key: "tds", label: "Water TDS", value: range(profile.tds_min, profile.tds_max, " ppm") },
+        {
+            key: "water-temp", label: "Water Temp",
+            value: profile.water_temp_min == null ? "--"
+                : formatTempRange(profile.water_temp_min, profile.water_temp_max, tempUnit),
+        },
     ];
 
     return (

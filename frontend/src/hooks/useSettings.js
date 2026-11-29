@@ -87,6 +87,10 @@ export default function useSettings() {
             pressure_max: sourceProfile.pressure_max,   // NEW
             aqi_min: sourceProfile.aqi_min,             // NEW
             aqi_max: sourceProfile.aqi_max,             // NEW
+            tds_min: sourceProfile.tds_min,
+            tds_max: sourceProfile.tds_max,
+            water_temp_min: sourceProfile.water_temp_min,
+            water_temp_max: sourceProfile.water_temp_max,
         };
         return await createProfile(newProfileData);
     }, [createProfile]);

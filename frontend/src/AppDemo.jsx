@@ -117,6 +117,14 @@ function AppDemo() {
             min: activeProfile?.aqi_min ?? 1,
             max: activeProfile?.aqi_max ?? 2,
         },
+        tds_ppm: {
+            min: activeProfile?.tds_min ?? 600,
+            max: activeProfile?.tds_max ?? 900,
+        },
+        water_temperature: {
+            min: activeProfile?.water_temp_min ?? 18,
+            max: activeProfile?.water_temp_max ?? 22,
+        },
     };
 
     // Toast helper

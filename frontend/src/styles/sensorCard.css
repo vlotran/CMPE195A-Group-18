@@ -102,3 +102,13 @@
     color: var(--text);
     opacity: 0.75;
 }
+
+/* Status card with a subtitle (e.g. EC under TDS): pull the subtitle up under
+   the value so the title, value, subtitle and pill fit the same 210px card */
+.sensor-card.has-subtitle .sensor-value {
+    margin-bottom: 0;
+}
+
+.sensor-card.has-subtitle .sensor-subtitle {
+    margin-top: -10px;
+}

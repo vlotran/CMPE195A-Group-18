@@ -27,6 +27,10 @@ METRIC_BOUNDS = {
 
     # The pressure_min/max columns stay in the database but are ignored.
     "aqi_score":    ("aqi_min", "aqi_max"),      
+
+    # TDS/EC sensor + DS18B20
+    "tds_ppm":           ("tds_min", "tds_max"),
+    "water_temperature": ("water_temp_min", "water_temp_max"),
 }
 
 # Absolute tolerance OUTSIDE [min, max] that counts as WARNING; beyond is DANGER.
@@ -37,6 +41,9 @@ TOLERANCE = {
     "ph": 0.3,
 
     "aqi_score": 1,
+
+    "tds_ppm": 100,           # ppm: about one nutrient-chart step
+    "water_temperature": 2.0, # °C, same as air temperature
 }
 
 @dataclass

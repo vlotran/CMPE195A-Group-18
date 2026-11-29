@@ -34,6 +34,8 @@ function ProfileModal({profile, onSave, onClose}) {
     const [tempInput, setTempInput] = useState({
         temp_min: toInputTemp(profile.temp_min, tempUnit),
         temp_max: toInputTemp(profile.temp_max, tempUnit),
+        water_temp_min: toInputTemp(profile.water_temp_min, tempUnit),
+        water_temp_max: toInputTemp(profile.water_temp_max, tempUnit),
     });
 
     // update text field
@@ -172,6 +174,46 @@ function ProfileModal({profile, onSave, onClose}) {
                             step="1" min="1" max="4"
                             value={form.aqi_max ?? ""}
                             onChange={(e) => updateNumber("aqi_max", e.target.value)} 
+                        />
+                    </div>
+                </div>
+
+                {/* Water TDS (TDS/EC sensor): ppm on the 500 scale */}
+                <h3 className="range-header tds">Water TDS (ppm, 500 scale)</h3>
+                <div className="form-row">
+                    <div className="form-group">
+                        <label className="form-label">Min</label>
+                        <input className="form-input" type="number"
+                            step="10" min="0" max="3000"
+                            value={form.tds_min ?? ""}
+                            onChange={(e) => updateNumber("tds_min", e.target.value)} 
+                        />
+                    </div>
+                    <div className="form-group">
+                        <label className="form-label">Max</label>
+                        <input className="form-input" type="number"
+                            step="10" min="0" max="3000"
+                            value={form.tds_max ?? ""}
+                            onChange={(e) => updateNumber("tds_max", e.target.value)} 
+                        />
+                    </div>
+                </div>
+
+                {/* Water temperature (DS18B20), stored in C like air temperature */}
+                <h3 className="range-header water-temp">Water Temperature ({tempSymbol(tempUnit)})</h3>
+                <div className="form-row">
+                    <div className="form-group">
+                        <label className="form-label">Min</label>
+                        <input className="form-input" type="number" step="0.5"
+                            value={tempInput.water_temp_min}
+                            onChange={(e) => updateTemp("water_temp_min", e.target.value)} 
+                        />
+                    </div>
+                    <div className="form-group">
+                        <label className="form-label">Max</label>
+                        <input className="form-input" type="number" step="0.5"
+                            value={tempInput.water_temp_max}
+                            onChange={(e) => updateTemp("water_temp_max", e.target.value)} 
                         />
                     </div>
                 </div>

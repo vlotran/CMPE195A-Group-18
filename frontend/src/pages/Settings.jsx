@@ -47,6 +47,8 @@ function Settings() {
             temp_min: 18, temp_max: 28,
             humidity_min: 50, humidity_max: 70,
             aqi_min: 1, aqi_max: 2,   
+            tds_min: 600, tds_max: 900,
+            water_temp_min: 18, water_temp_max: 22,
         });
         setModalOpen(true);
     };
@@ -109,6 +111,8 @@ function Settings() {
                     temp_min: formData.temp_min, temp_max: formData.temp_max,
                     humidity_min: formData.humidity_min, humidity_max: formData.humidity_max,
                     aqi_min: formData.aqi_min, aqi_max: formData.aqi_max,  
+                    tds_min: formData.tds_min, tds_max: formData.tds_max,
+                    water_temp_min: formData.water_temp_min, water_temp_max: formData.water_temp_max,
                     
                 });
                 showToast(`Updated "${formData.name}"`);

@@ -47,6 +47,8 @@
 /* NEW: BME680 metrics, same pattern as above */
 .range-header.pressure { color: var(--metric-pressure); border-bottom-color: rgba(167, 139, 250, 0.2); }
 .range-header.aqi { color: var(--metric-aqi); border-bottom-color: rgba(244, 114, 182, 0.2); }
+.range-header.tds { color: var(--metric-tds); border-bottom-color: rgba(167, 139, 250, 0.2); }
+.range-header.water-temp { color: var(--metric-water-temp); border-bottom-color: rgba(56, 189, 248, 0.2); }
 
 .modal-footer {
     display: flex; justify-content: flex-end; gap: 8px;

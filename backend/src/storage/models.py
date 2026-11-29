@@ -121,6 +121,12 @@ class ThresholdConfigurationBase(BaseModel):
     aqi_min: float = Field(1, ge=1, le=4, description="Minimum acceptable air quality score")
     aqi_max: float = Field(2, ge=1, le=4, description="Maximum acceptable air quality score")
 
+    # NEW: water thresholds from the TDS/EC sensor + DS18B20
+    tds_min: float = Field(600, ge=0, le=3000, description="Minimum acceptable TDS (ppm, 500 scale)")
+    tds_max: float = Field(900, ge=0, le=3000, description="Maximum acceptable TDS (ppm, 500 scale)")
+    water_temp_min: float = Field(18, ge=0, le=40, description="Minimum acceptable water temperature (°C)")
+    water_temp_max: float = Field(22, ge=0, le=40, description="Maximum acceptable water temperature (°C)")
+
     @field_validator("ph_max")
     @classmethod
     def validate_ph_range(cls, v, info: ValidationInfo):
@@ -163,6 +169,20 @@ class ThresholdConfigurationBase(BaseModel):
             raise ValueError("aqi_max must be >= aqi_min")
         return v
 
+    @field_validator("tds_max")
+    @classmethod
+    def validate_tds_range(cls, v, info: ValidationInfo):
+        if "tds_min" in info.data and v < info.data["tds_min"]:
+            raise ValueError("tds_max must be >= tds_min")
+        return v
+
+    @field_validator("water_temp_max")
+    @classmethod
+    def validate_water_temp_range(cls, v, info: ValidationInfo):
+        if "water_temp_min" in info.data and v < info.data["water_temp_min"]:
+            raise ValueError("water_temp_max must be >= water_temp_min")
+        return v
+
 
 class ThresholdConfigurationCreate(ThresholdConfigurationBase):
     """
@@ -192,6 +212,10 @@ class ThresholdConfigurationUpdate(BaseModel):
     pressure_max: Optional[float] = Field(None, ge=300, le=1100)  # NEW
     aqi_min: Optional[float] = Field(None, ge=1, le=4)            # NEW
     aqi_max: Optional[float] = Field(None, ge=1, le=4)            # NEW
+    tds_min: Optional[float] = Field(None, ge=0, le=3000)
+    tds_max: Optional[float] = Field(None, ge=0, le=3000)
+    water_temp_min: Optional[float] = Field(None, ge=0, le=40)
+    water_temp_max: Optional[float] = Field(None, ge=0, le=40)
 
     is_active: Optional[bool] = None
 

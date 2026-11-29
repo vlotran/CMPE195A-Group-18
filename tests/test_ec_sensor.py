@@ -103,3 +103,72 @@ def test_old_database_is_migrated_to_accept_ec(tmp_path, monkeypatch):
     assert rows["ph"]["ph"] == pytest.approx(6.1)          # old row kept
     assert rows["ec"]["tds_ppm"] == 715
     assert rows["ec"]["water_temperature"] == pytest.approx(19.9)
+
+
+OLD_PROFILE_TABLE = """
+CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO users (name, email, password_hash) VALUES ('Vy', 'vy@example.com', 'x');
+CREATE TABLE threshold_configurations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, description TEXT,
+    ph_min REAL NOT NULL, ph_max REAL NOT NULL,
+    temp_min REAL NOT NULL, temp_max REAL NOT NULL,
+    humidity_min REAL NOT NULL, humidity_max REAL NOT NULL,
+    pressure_min REAL NOT NULL DEFAULT 990, pressure_max REAL NOT NULL DEFAULT 1030,
+    aqi_min REAL NOT NULL DEFAULT 1, aqi_max REAL NOT NULL DEFAULT 2,
+    is_active BOOLEAN DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO threshold_configurations
+    (user_id, name, ph_min, ph_max, temp_min, temp_max, humidity_min, humidity_max)
+VALUES (1, 'Tomato', 5.5, 6.5, 20, 27, 60, 80),
+       (1, 'My Garden', 5.8, 6.2, 20, 25, 50, 70);
+"""
+
+
+def test_existing_profiles_get_water_ranges(tmp_path):
+    pytest.importorskip("aiosqlite")
+    from backend.src.storage.db_manager import DatabaseManager
+
+    db_path = tmp_path / "profiles.db"
+    con = sqlite3.connect(db_path)
+    con.executescript(OLD_PROFILE_TABLE)
+    con.commit()
+    con.close()
+
+    manager = DatabaseManager()
+    manager.db_path = str(db_path)
+    asyncio.run(manager.initialize())
+
+    con = sqlite3.connect(db_path)
+    rows = {
+        (uid, name): (tmin, tmax, wmin, wmax)
+        for uid, name, tmin, tmax, wmin, wmax in con.execute(
+            "SELECT user_id, name, tds_min, tds_max, water_temp_min, water_temp_max "
+            "FROM threshold_configurations"
+        )
+    }
+    con.close()
+    assert rows[(None, "Tomato")] == (1000, 2000, 20, 24)      # template
+    assert rows[(1, "Tomato")] == (1000, 2000, 20, 24)         # user's copy follows it
+    assert rows[(1, "My Garden")] == (600, 900, 18, 22)        # own profile: defaults
+    assert rows[(None, "Lettuce")] == (600, 900, 18, 22)
+
+
+def test_profile_model_rejects_inverted_water_ranges():
+    pytest.importorskip("pydantic")
+    from pydantic import ValidationError
+    from backend.src.storage.models import ThresholdConfigurationCreate
+
+    base = dict(name="x", ph_min=5.5, ph_max=6.5, temp_min=18, temp_max=24,
+                humidity_min=50, humidity_max=70)
+    ok = ThresholdConfigurationCreate(**base)
+    assert (ok.tds_min, ok.tds_max, ok.water_temp_min, ok.water_temp_max) == (600, 900, 18, 22)
+    with pytest.raises(ValidationError):
+        ThresholdConfigurationCreate(**base, tds_min=900, tds_max=600)
+    with pytest.raises(ValidationError):
+        ThresholdConfigurationCreate(**base, water_temp_min=24, water_temp_max=20)

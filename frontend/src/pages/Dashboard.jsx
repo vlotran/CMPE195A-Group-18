@@ -3,7 +3,7 @@
  *
  * Displays sensor cards (Air Temperature, Air Humidity, Air Quality, Water pH,
  * Water TDS, Water Temp) and their historical charts. Air Quality comes from
- * the BME680; TDS and water temperature from the TDS/EC sensor (display only).
+ * the BME680; TDS and water temperature from the TDS/EC sensor + DS18B20.
  * Extracted from App.jsx so each page has its own component
  */
 
@@ -91,11 +91,12 @@ function Dashboard({
                     min={thresholds?.ph?.min ?? 0}
                     max={thresholds?.ph?.max ?? 0}
                 />
-                {/* Display only for now: no thresholds or alerts */}
                 <SensorCard
                     title="Water TDS"
                     metric="tds_ppm"
                     value={current?.tds_ppm}
+                    min={thresholds?.tds_ppm?.min ?? 0}
+                    max={thresholds?.tds_ppm?.max ?? 0}
                     subtitle={current?.ec != null ? `EC ${Number(current.ec).toFixed(2)} mS/cm` : "EC —"}
                     hint="ppm on the 500 scale (ppm × 2 = µS/cm)"
                 />
@@ -103,7 +104,8 @@ function Dashboard({
                     title="Water Temp"
                     metric="water_temperature"
                     value={current?.water_temperature}
-                    subtitle="Reservoir"
+                    min={thresholds?.water_temperature?.min ?? 0}
+                    max={thresholds?.water_temperature?.max ?? 0}
                 />
             </section>
 

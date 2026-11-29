@@ -20,6 +20,8 @@ CONFIG = SimpleNamespace(
     ph_min=5.5, ph_max=6.5,
     pressure_min=990.0, pressure_max=1030.0,   # NEW: tolerance 10 hPa
     aqi_min=1, aqi_max=2,                      # NEW: tolerance 1 step
+    tds_min=600, tds_max=900,                  # tolerance 100 ppm
+    water_temp_min=18.0, water_temp_max=22.0,  # tolerance 2 C
 )
 
 @pytest.fixture
@@ -146,3 +148,34 @@ def test_ph_uses_its_own_tolerance(ev):
 def test_aqi_score_bands(ev, score, expected):
     t = feed(ev, score, n=2, sensor="bme680", metric="aqi_score")
     assert (t.to_state if t else None) == expected
+
+
+@pytest.mark.parametrize("ppm,expected", [
+    (750, None),                  # in range
+    (950, AlertState.WARNING),    # within 100 ppm above max
+    (1050, AlertState.DANGER),    # beyond
+    (550, AlertState.WARNING),    # within 100 ppm below min
+    (450, AlertState.DANGER),
+])
+def test_tds_bands(ev, ppm, expected):
+    t = feed(ev, ppm, n=2, sensor="ec", metric="tds_ppm")
+    assert (t.to_state if t else None) == expected
+
+
+@pytest.mark.parametrize("temp,expected", [
+    (20.0, None),
+    (23.5, AlertState.WARNING),   # within 2 C above max
+    (25.0, AlertState.DANGER),
+    (16.5, AlertState.WARNING),
+    (15.0, AlertState.DANGER),
+])
+def test_water_temperature_bands(ev, temp, expected):
+    t = feed(ev, temp, n=2, sensor="ec", metric="water_temperature")
+    assert (t.to_state if t else None) == expected
+
+
+def test_water_temperature_is_separate_from_air_temperature(ev):
+    """Water at 25 C is DANGER (18-22) while air at 25 C is NORMAL (20-30)."""
+    assert feed(ev, 25.0, n=2, sensor="bme280", metric="temperature") is None
+    t = feed(ev, 25.0, n=2, sensor="ec", metric="water_temperature")
+    assert t.to_state == AlertState.DANGER
