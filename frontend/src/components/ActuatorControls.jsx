@@ -1,10 +1,84 @@
 import { useState } from "react";
+import fanIcon from "../assets/icons/fan.png";
+import humidifierIcon from "../assets/icons/humidifier.png";
+import lightIcon from "../assets/icons/light.png";
+import "../styles/dashboardSection.css";   
 import "../styles/actuatorControls.css";
 
+/**
+ * Controls panel: one row per relay output, then automatic control.
+ *
+ *   [icon] Fan            (Auto)   Off  [switch]
+ *   [icon] Humidifier              On   [switch]
+ *   [icon] Grow light              Off  [switch]
+ *          [ ] Daily schedule   Start --:--   End --:--
+ *   Automatic control                     [switch]
+ *
+ * Each device is ONE switch (was an ON/OFF badge plus ON and OFF buttons).
+ * Dividers reuse .dashboard-section-divider so they match the section titles.
+ *
+ * Backend rules shown in the UI:
+ *  - switching the fan or humidifier by hand turns automatic control off
+ *  - switching the grow light by hand turns its daily schedule off
+ */
+
 const ACTUATORS = [
-    { id: "fan", label: "Fan" },
-    { id: "humidifier", label: "Humidifier" },
+    { id: "fan", label: "Fan", icon: fanIcon },
+    { id: "humidifier", label: "Humidifier", icon: humidifierIcon },
 ];
+
+// Rows automatic control drives
+const AUTOMATIC_IDS = new Set(["fan", "humidifier"]);
+
+// The clock icon is hidden (actuatorControls.css), so open the browser's time
+// picker when the field itself is clicked. Older browsers without showPicker()
+// still let the user type the time.
+function openTimePicker(event) {
+    try {
+        event.currentTarget.showPicker?.();
+    } catch {
+        // showPicker() throws if the input is disabled; typing still works
+    }
+}
+
+function Divider() {
+    return <div className="dashboard-section-divider actuator-divider" aria-hidden="true" />;
+}
+
+/** Accessible on/off switch: a button with role="switch" */
+function Switch({ checked, disabled, onChange, label }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={label}
+            className={`actuator-switch ${checked ? "on" : ""}`}
+            disabled={disabled}
+            onClick={() => onChange(!checked)}
+        >
+            <span className="actuator-switch-thumb" aria-hidden="true" />
+        </button>
+    );
+}
+
+/** Icon, name, optional badge, On/Off text and the switch */
+function DeviceRow({ label, icon, isOn, badge, disabled, onToggle }) {
+    return (
+        <div className={`actuator-row ${isOn ? "on" : ""}`}>
+            <span className="actuator-icon" style={{ "--icon": `url(${icon})` }} aria-hidden="true" />
+            <strong className="actuator-name">{label}</strong>
+            {badge && <span className="actuator-badge">{badge}</span>}
+            <span className="actuator-state" aria-hidden="true">{isOn ? "On" : "Off"}</span>
+            <Switch
+                checked={isOn}
+                disabled={disabled}
+                onChange={onToggle}
+                label={label}
+            />
+        </div>
+    );
+}
 
 function LightScheduleForm({
     state,
@@ -22,87 +96,80 @@ function LightScheduleForm({
 
     return (
         <div className="light-schedule">
-            <div className="grow-light-heading">
-                <strong>Grow light</strong>
-                <span className={`actuator-state ${growLightOn ? "on" : ""}`}>
-                    {growLightOn ? "ON" : "OFF"}
-                </span>
-                <div className="actuator-actions">
-                    <button
-                        type="button"
-                        onClick={() => onSetOutput("grow_light", true)}
-                        disabled={!hardwareEnabled || busy || growLightOn}
-                    >
-                        ON
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onSetOutput("grow_light", false)}
-                        disabled={!hardwareEnabled || busy || !growLightOn}
-                    >
-                        OFF
-                    </button>
-                </div>
+            <DeviceRow
+                label="Grow light"
+                icon={lightIcon}
+                isOn={growLightOn}
+                badge={scheduleEnabled ? "Scheduled" : null}
+                disabled={!hardwareEnabled || busy}
+                onToggle={(on) => onSetOutput("grow_light", on)}
+            />
+
+            {/* Indented under the grow light; times stay editable so they can be
+                set before the schedule is turned on */}
+            <div className="light-schedule-options">
+                <label className="light-schedule-toggle">
+                    <input
+                        type="checkbox"
+                        checked={scheduleEnabled}
+                        disabled={
+                            !hardwareEnabled
+                            || busy
+                            || (!scheduleEnabled && (!start || !end))
+                        }
+                        onChange={(event) => {
+                            const enabled = event.target.checked;
+                            setScheduleEnabled(enabled);
+                            onSaveSchedule({
+                                enabled,
+                                start: start || null,
+                                end: end || null,
+                            });
+                        }}
+                    />
+                    Daily schedule
+                </label>
+                <label>
+                    Start
+                    <input
+                        type="time"
+                        onClick={openTimePicker}
+                        value={start}
+                        disabled={busy}
+                        onChange={(event) => {
+                            const nextStart = event.target.value;
+                            const enabled = scheduleEnabled && Boolean(nextStart && end);
+                            setStart(nextStart);
+                            setScheduleEnabled(enabled);
+                            onSaveSchedule({
+                                enabled,
+                                start: nextStart || null,
+                                end: end || null,
+                            });
+                        }}
+                    />
+                </label>
+                <label>
+                    End
+                    <input
+                        type="time"
+                        onClick={openTimePicker}
+                        value={end}
+                        disabled={busy}
+                        onChange={(event) => {
+                            const nextEnd = event.target.value;
+                            const enabled = scheduleEnabled && Boolean(start && nextEnd);
+                            setEnd(nextEnd);
+                            setScheduleEnabled(enabled);
+                            onSaveSchedule({
+                                enabled,
+                                start: start || null,
+                                end: nextEnd || null,
+                            });
+                        }}
+                    />
+                </label>
             </div>
-            <label>
-                <input
-                    type="checkbox"
-                    checked={scheduleEnabled}
-                    disabled={
-                        !hardwareEnabled
-                        || busy
-                        || (!scheduleEnabled && (!start || !end))
-                    }
-                    onChange={(event) => {
-                        const enabled = event.target.checked;
-                        setScheduleEnabled(enabled);
-                        onSaveSchedule({
-                            enabled,
-                            start: start || null,
-                            end: end || null,
-                        });
-                    }}
-                />
-                Enable daily schedule
-            </label>
-            <label>
-                Start
-                <input
-                    type="time"
-                    value={start}
-                    disabled={busy}
-                    onChange={(event) => {
-                        const nextStart = event.target.value;
-                        const enabled = scheduleEnabled && Boolean(nextStart && end);
-                        setStart(nextStart);
-                        setScheduleEnabled(enabled);
-                        onSaveSchedule({
-                            enabled,
-                            start: nextStart || null,
-                            end: end || null,
-                        });
-                    }}
-                />
-            </label>
-            <label>
-                End
-                <input
-                    type="time"
-                    value={end}
-                    disabled={busy}
-                    onChange={(event) => {
-                        const nextEnd = event.target.value;
-                        const enabled = scheduleEnabled && Boolean(start && nextEnd);
-                        setEnd(nextEnd);
-                        setScheduleEnabled(enabled);
-                        onSaveSchedule({
-                            enabled,
-                            start: start || null,
-                            end: nextEnd || null,
-                        });
-                    }}
-                />
-            </label>
         </div>
     );
 }
@@ -115,8 +182,9 @@ function ActuatorControls({
     onSaveSchedule,
     onSetAutomatic,
 }) {
-
     const hardwareEnabled = Boolean(state?.hardware_enabled);
+    const automaticOn = Boolean(state?.automatic_enabled);
+    const automaticAvailable = Boolean(state?.automatic_available);
 
     return (
         <section className="actuator-panel" aria-label="Shared Raspberry Pi controls">
@@ -128,61 +196,51 @@ function ActuatorControls({
                     </span>
                 )}
             </div>
+
             <div className="actuator-list">
-                {ACTUATORS.map(({ id, label }) => {
-                    const isOn = Boolean(state?.[`${id}_on`]);
-                    return (
-                        <div className="actuator-row" key={id}>
-                            <div>
-                                <strong>{label}</strong>
-                            </div>
-                            <span className={`actuator-state ${isOn ? "on" : ""}`}>
-                                {isOn ? "ON" : "OFF"}
-                            </span>
-                            <div className="actuator-actions">
-                                <button
-                                    type="button"
-                                    onClick={() => onSetOutput(id, true)}
-                                    disabled={!hardwareEnabled || busy || isOn}
-                                >
-                                    ON
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onSetOutput(id, false)}
-                                    disabled={!hardwareEnabled || busy || !isOn}
-                                >
-                                    OFF
-                                </button>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+                {ACTUATORS.map(({ id, label, icon }) => (
+                    <div key={id}>
+                        <DeviceRow
+                            label={label}
+                            icon={icon}
+                            isOn={Boolean(state?.[`${id}_on`])}
+                            badge={automaticOn && AUTOMATIC_IDS.has(id) ? "Auto" : null}
+                            disabled={!hardwareEnabled || busy}
+                            onToggle={(on) => onSetOutput(id, on)}
+                        />
+                        <Divider />
+                    </div>
+                ))}
 
-            <LightScheduleForm
-                key={`${state?.light_start || ""}|${state?.light_end || ""}|${Boolean(state?.light_schedule_enabled)}`}
-                state={state}
-                hardwareEnabled={hardwareEnabled}
-                busy={busy}
-                onSetOutput={onSetOutput}
-                onSaveSchedule={onSaveSchedule}
-            />
+                <LightScheduleForm
+                    key={`${state?.light_start || ""}|${state?.light_end || ""}|${Boolean(state?.light_schedule_enabled)}`}
+                    state={state}
+                    hardwareEnabled={hardwareEnabled}
+                    busy={busy}
+                    onSetOutput={onSetOutput}
+                    onSaveSchedule={onSaveSchedule}
+                />
+                <Divider />
 
-            <div className="automatic-control">
-                <div>
-                    <strong>Automatic temperature and humidity control</strong>
+                <div className="automatic-control">
+                    <div className="automatic-text">
+                        <strong>Automatic control</strong>
+                        <span>
+                            {!automaticAvailable && state?.automatic_block_reason
+                                ? state.automatic_block_reason
+                                : automaticOn
+                                    ? "Fan and humidifier follow your profile's temperature and humidity ranges. Switching either one by hand turns this off."
+                                    : "Let the fan and humidifier follow your profile's temperature and humidity ranges."}
+                        </span>
+                    </div>
+                    <Switch
+                        checked={automaticOn}
+                        disabled={!automaticAvailable || busy}
+                        onChange={(on) => onSetAutomatic(on)}
+                        label="Automatic temperature and humidity control"
+                    />
                 </div>
-                <button
-                    type="button"
-                    disabled={!state?.automatic_available || busy}
-                    onClick={() => onSetAutomatic(!state?.automatic_enabled)}
-                    title={state?.automatic_block_reason || ""}
-                >
-                    {state?.automatic_enabled ? "Disable automatic" : "Enable automatic"}
-                </button>
             </div>
-
         </section>
     );
 }
