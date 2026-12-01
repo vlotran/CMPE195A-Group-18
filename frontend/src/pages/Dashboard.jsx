@@ -14,10 +14,8 @@ import ProfileIndicator from "../components/ProfileIndicator.jsx";
 import CameraWidget from "../components/CameraWidget.jsx";
 import AlertsButton from "../components/AlertsButton.jsx";   // NEW
 import ActuatorControls from "../components/ActuatorControls.jsx";
-import "../styles/dashboardEnter.css";   // NEW: fade-in / slide-up when the dashboard appears
+import "../styles/dashboardEnter.css";   // fade-in / slide-up when the dashboard appears
 
-// NEW props: profile (active threshold profile), onManageProfiles (opens Settings)
-// NEW props: alertCount (unread warning/danger), onOpenAlerts (opens alert history)
 
 function Dashboard({
     current,
@@ -38,7 +36,7 @@ function Dashboard({
     //"dashboard-enter" = fade-in / slide-up entrance (styles/dashboardEnter.css)
     return (
         <main className="dashboard dashboard-enter">
-            {/* NEW: toolbar row: active profile on the left, alert history on the right */}
+            {/* toolbar row: active profile on the left, alert history on the right */}
             <div className="dashboard-toolbar">
                 <ProfileIndicator profile={profile} onManage={onManageProfiles} />
                 {onOpenAlerts && <AlertsButton count={alertCount} onClick={onOpenAlerts} />}
@@ -79,8 +77,6 @@ function Dashboard({
                     title="Gas Resistance"
                     metric="gas_resistance"
                     value={current?.gas_resistance}
-                    subtitle="Higher = cleaner air"
-                    hint="Raw BME680 gas sensor reading. VOCs in the air lower the resistance, so a drop means more VOCs. Humidity also lowers it."
                 />
             </section>
 
@@ -98,8 +94,6 @@ function Dashboard({
                     value={current?.tds_ppm}
                     min={thresholds?.tds_ppm?.min ?? 0}
                     max={thresholds?.tds_ppm?.max ?? 0}
-                    subtitle={current?.ec != null ? `EC ${Number(current.ec).toFixed(2)} mS/cm` : "EC —"}
-                    hint="ppm on the 500 scale (ppm × 2 = µS/cm)"
                 />
                 <SensorCard
                     title="Water Temp"
