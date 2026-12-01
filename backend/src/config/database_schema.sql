@@ -54,6 +54,16 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
+--  password reset codes (emailed 6-digit codes). One active code / user
+--  only a hash of the code is stored, like passwords
+CREATE TABLE IF NOT EXISTS password_reset_codes (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,   -- wrong guesses = 3 for now
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 
 -- THRESHOLD CONFIGURATIONS
 -- Flexible threshold profiles that can represent:
