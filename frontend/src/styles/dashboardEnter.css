@@ -75,6 +75,17 @@
 .appearance-page > :nth-child(2) { animation-delay: 80ms; }
 .appearance-page > :nth-child(3) { animation-delay: 150ms; }
 
+/* Account page: title, then each row, then the buttons.
+   Picked by name so the Delete Account dialog keeps its own animation. */
+.account-page > .account-title,
+.account-page > .account-row,
+.account-page > .account-actions {
+    animation: dashboard-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+.account-page > .account-title + .account-row { animation-delay: 80ms; }
+.account-page > .account-row + .account-row { animation-delay: 150ms; }
+.account-page > .account-actions { animation-delay: 220ms; }
+
 /* Users who turned on "reduce motion" in their OS get no animation */
 @media (prefers-reduced-motion: reduce) {
     .dashboard-enter > *,
@@ -82,7 +93,10 @@
     .dashboard-enter .sensor-chart-grid > *,
     .settings-page > .settings-header,
     .settings-page > .profile-list > *,
-    .appearance-page > * {
+    .appearance-page > *,
+    .account-page > .account-title,
+    .account-page > .account-row,
+    .account-page > .account-actions {
         animation: none;
     }
 }
