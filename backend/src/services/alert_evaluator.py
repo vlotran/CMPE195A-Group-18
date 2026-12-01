@@ -25,8 +25,8 @@ METRIC_BOUNDS = {
     "humidity":     ("humidity_min", "humidity_max"),
     "ph":           ("ph_min", "ph_max"),
 
-    # The pressure_min/max columns stay in the database but are ignored.
-    "aqi_score":    ("aqi_min", "aqi_max"),      
+    # The pressure_min/max and aqi_min/max columns stay in the database but are
+    # ignored: gas resistance is shown on the dashboard as a raw, display-only value.
 
     # TDS/EC sensor + DS18B20
     "tds_ppm":           ("tds_min", "tds_max"),
@@ -39,8 +39,6 @@ TOLERANCE = {
     "temperature": 2.0,
     "humidity": 5.0,
     "ph": 0.3,
-
-    "aqi_score": 1,
 
     "tds_ppm": 100,           # ppm: about one nutrient-chart step
     "water_temperature": 2.0, # °C, same as air temperature

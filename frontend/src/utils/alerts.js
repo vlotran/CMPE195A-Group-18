@@ -14,7 +14,7 @@ const METRIC_LABEL = {
     humidity: "Humidity",
     ph: "pH",
     pressure: "Air Pressure",
-    aqi_score: "Air Quality",
+    aqi_score: "Air Quality",   // old alerts only; the score no longer raises alerts
     tds_ppm: "Water TDS",
     water_temperature: "Water Temperature",
 };

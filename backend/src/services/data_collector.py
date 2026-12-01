@@ -34,7 +34,6 @@ METRIC_UNITS = {
     "humidity": "%",
     "ph": "",
     "pressure": " hPa",   # NEW
-    "aqi_score": "",      # NEW
     "tds_ppm": " ppm",
 }
 
@@ -42,7 +41,6 @@ METRIC_UNITS = {
 # pressure, so without this both sensors would raise the same pressure alert.
 METRIC_SENSORS = {
     "pressure": {"bme680"},
-    "aqi_score": {"bme680"},
     "tds_ppm": {"ec"},
     "water_temperature": {"ec"},
 }
@@ -53,7 +51,6 @@ METRIC_LABELS = {
     "humidity": "Humidity",
     "ph": "pH",
     "pressure": "Air Pressure",
-    "aqi_score": "Air Quality",
     "tds_ppm": "Water TDS",
     "water_temperature": "Water Temperature",
 }
@@ -70,8 +67,8 @@ def _fmt_value(metric:str, value:float) -> str:
     if metric in TEMP_METRICS:
         return f"{value:.1f} °C ({_c_to_f(value):.1f} °F)"
     
-    if metric in ("aqi_score", "tds_ppm"):
-        # whole numbers: score 1-4, and ppm ("715 ppm", not "715.0 ppm")
+    if metric == "tds_ppm":
+        # whole numbers: "715 ppm", not "715.0 ppm"
         return f"{value:.0f}{METRIC_UNITS.get(metric, '')}"
     return f"{value:.1f}{METRIC_UNITS.get(metric, '')}"
     
