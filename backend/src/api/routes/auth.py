@@ -24,7 +24,12 @@ from pydantic import BaseModel, Field, field_validator
 
 from backend.src.config.settings import settings
 from backend.src.services import auth
-from backend.src.services.account_emails import build_goodbye_email, build_welcome_email
+from backend.src.services.account_emails import (
+    build_goodbye_email,
+    build_password_changed_email,
+    build_reset_code_email,
+    build_welcome_email,
+)
 from backend.src.services.email_service import send_email
 from backend.src.services.data_collector import data_collector
 from backend.src.storage import db_manager
@@ -61,6 +66,36 @@ class RegisterRequest(BaseModel):
         v = v.strip().lower()
         if not _EMAIL_RE.match(v):
             raise ValueError("Enter a valid email address")
+        return v
+
+
+class ResetRequest(BaseModel):
+    """Step 1 of a password reset: where to send the code."""
+    email: str = Field(..., max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class ResetConfirm(BaseModel):
+    """Step 2: the emailed code and the new password."""
+    email: str = Field(..., max_length=254)
+    code: str
+    new_password: str = Field(..., min_length=8, max_length=128)  # same rule as sign-up
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @field_validator("code")
+    @classmethod
+    def six_digits(cls, v: str) -> str:
+        v = v.replace(" ", "").strip()
+        if not re.fullmatch(r"\d{6}", v):
+            raise ValueError("Enter the 6-digit code from the email")
         return v
 
 
@@ -175,6 +210,66 @@ async def register(body: RegisterRequest, background: BackgroundTasks):
     # delay sign-up. A failed send is only logged; the account still exists.
     background.add_task(send_email, body.email, *build_welcome_email(body.name))
     return UserOut(id=user_id, name=body.name, email=body.email)
+
+
+# PASSWORD RESET: a 6-digit code is emailed, then typed into the app.
+# Used by "Reset Password" on the Account page and "Forgot password?" on sign-in
+
+# Same wording whether the code is wrong, expired, used up, or the email has
+# no account, so the reply never reveals which emails are registered
+_BAD_CODE = "That code is incorrect or has expired. Check the code or request a new one."
+
+
+@router.post("/password-reset/request")
+async def request_password_reset(body: ResetRequest, background: BackgroundTasks):
+    """
+    Email a reset code. Always answers the same way, so it can't be used to
+    find out which emails have accounts.
+    A new code replaces the old one, but not more often than once a minute,
+    so nobody can flood someone's inbox.
+    """
+    user = await db_manager.get_user_by_email(body.email)
+    if user is not None:
+        current = await db_manager.get_reset_code(user["id"])
+        recently_sent = current and current["age_seconds"] < auth.RESET_CODE_RESEND_SECONDS
+        if not recently_sent:
+            code = auth.new_reset_code()
+            await db_manager.save_reset_code(
+                user["id"], auth.hash_password(code), auth.RESET_CODE_MINUTES
+            )
+            background.add_task(
+                send_email, user["email"],
+                *build_reset_code_email(user["name"], code, auth.RESET_CODE_MINUTES),
+            )
+            logger.info(f"Password reset code sent to user {user['id']}")
+
+    return {"status": "sent", "resend_after_seconds": auth.RESET_CODE_RESEND_SECONDS}
+
+
+@router.post("/password-reset/confirm")
+async def confirm_password_reset(body: ResetConfirm, background: BackgroundTasks):
+    """
+    Check the code and set the new password. On success every session of the
+    account is signed out, so the user signs in again with the new password.
+    5 wrong codes throw the code away; a new one has to be requested.
+    """
+    user = await db_manager.get_user_by_email(body.email)
+    current = await db_manager.get_reset_code(user["id"]) if user else None
+
+    if current is None or not current["is_valid"] or current["attempts"] >= auth.RESET_CODE_MAX_ATTEMPTS:
+        auth.verify_password(body.code, auth.DUMMY_HASH)  # same time as a real check
+        if current is not None:
+            await db_manager.delete_reset_code(user["id"])  # expired or used up
+        raise HTTPException(status_code=400, detail=_BAD_CODE)
+
+    if not auth.verify_password(body.code, current["code_hash"]):
+        await db_manager.add_reset_attempt(user["id"])
+        raise HTTPException(status_code=400, detail=_BAD_CODE)
+
+    await db_manager.reset_password(user["id"], auth.hash_password(body.new_password))
+    logger.info(f"User {user['id']} reset their password")
+    background.add_task(send_email, user["email"], *build_password_changed_email(user["name"]))
+    return {"status": "success", "message": "Password updated. Please sign in."}
 
 
 @router.post("/login", response_model=LoginResponse)
