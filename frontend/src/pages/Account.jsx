@@ -5,6 +5,7 @@
  *  - Name
  *  - Email + "Change Email" button       (not working yet, implemented later)
  *  - "Reset Password" button              (not working yet, implemented later)
+ * 
  *  - "Delete Account" button -> DeleteAccountDialog (asks for the password)
  *
  * After a successful delete, App shows AccountDeletedDialog with an OK button
@@ -20,6 +21,7 @@
  */
 import React, { useState } from "react";
 import DeleteAccountDialog from "../components/DeleteAccountDialog.jsx";
+import "../styles/dashboardEnter.css";   
 import "../styles/settings.css";   // .btn-create
 import "../styles/navbar.css";     // .nav-logout
 import "../styles/account.css";
