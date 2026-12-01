@@ -517,13 +517,79 @@ class DatabaseManager:
         Returns False if the user didn't exist
         """
         async with aiosqlite.connect(self.db_path) as db:
-            for table in ("alerts", "threshold_configurations", "sessions"):
+            for table in ("alerts", "threshold_configurations", "sessions",
+                            "password_reset_codes"):
                 await db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
             cursor = await db.execute("DELETE FROM users WHERE id = ?", (user_id,)) 
-   
+
             await db.commit()  # all or nothing: nothing is removed if any step fails
             
             return cursor.rowcount > 0
+
+    # PASSWORD RESET CODES (NEW)
+
+    async def save_reset_code(self, user_id: int, code_hash: str, ttl_minutes: int) -> None:
+        """Store a user's reset code, replacing any earlier one (only the newest works)."""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT OR REPLACE INTO password_reset_codes
+                    (user_id, code_hash, attempts, expires_at, created_at)
+                VALUES (?, ?, 0, datetime('now', ?), datetime('now'))
+                """,
+                (user_id, code_hash, f"+{int(ttl_minutes * 60)} seconds"),
+            )
+            await db.commit()
+
+    async def get_reset_code(self, user_id: int) -> Optional[Dict]:
+        """
+        The user's current code, or None. Adds:
+          is_valid    - not expired yet
+          age_seconds - how long ago it was sent (for the resend wait)
+        Times use SQLite's clock (UTC), like sessions.
+        """
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                """
+                SELECT code_hash, attempts,
+                       expires_at > datetime('now') AS is_valid,
+                       (julianday('now') - julianday(created_at)) * 86400 AS age_seconds
+                FROM password_reset_codes WHERE user_id = ?
+                """,
+                (user_id,),
+            )
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+    async def add_reset_attempt(self, user_id: int) -> None:
+        """Count one wrong guess."""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE password_reset_codes SET attempts = attempts + 1 WHERE user_id = ?",
+                (user_id,),
+            )
+            await db.commit()
+
+    async def delete_reset_code(self, user_id: int) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM password_reset_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
+
+    async def reset_password(self, user_id: int, password_hash: str) -> None:
+        """
+        Set a new password, in one transaction:
+        - save the new hash
+        - sign out every session (anyone using the old password is logged out)
+        - use up the reset code
+        """
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id)
+            )
+            await db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+            await db.execute("DELETE FROM password_reset_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
 
     async def delete_session(self, token_hash: str) -> None:
         """Logout: the token stops working immediately."""
