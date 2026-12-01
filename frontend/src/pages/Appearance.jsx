@@ -5,6 +5,8 @@
  * of the Navbar:
  *  - Dark / Light theme toggle
  *  - Temperature unit (°C | °F)
+ *  - Air sensor (BME280 | BME680): which sensor the Air Temperature and
+ *    Air Humidity cards and charts show (AirSensorContext)
  *
  * Both settings come from context, so this page takes no props:
  *  - Theme: ThemeContext sets <html data-theme>, and styles/theme.css
@@ -16,6 +18,8 @@ import React from "react";
 import darkModeIcon from "../assets/icons/darkmode.png";
 import lightModeIcon from "../assets/icons/lightmode.png";
 import { useTempUnit } from "../contexts/TempUnitContext.jsx";
+import { useAirSensor } from "../contexts/AirSensorContext.jsx";
+import { BME280, BME680, AIR_SENSOR_LABEL } from "../utils/airSensor.js";
 import { useTheme, DARK } from "../contexts/useTheme.js";
 import { CELSIUS, FAHRENHEIT } from "../utils/units.js";
 import "../styles/appearance.css";
@@ -23,6 +27,7 @@ import "../styles/dashboardEnter.css";
 
 function Appearance() {
     const { tempUnit, setTempUnit } = useTempUnit();
+    const { airSensor, setAirSensor } = useAirSensor();
     const { theme, toggleTheme } = useTheme();
     const darkMode = theme === DARK;
 
@@ -59,6 +64,29 @@ function Appearance() {
                     >
                         °F
                     </button>
+                </div>
+            </div>
+
+            {/* Row 3: Air sensor, segmented BME280 | BME680 */}
+            <div className="appearance-row">
+                <div className="appearance-label-group">
+                    <span className="appearance-label">Air sensor</span>
+                    <span className="appearance-hint">
+                        Which sensor the sensor widgets and charts show
+                    </span>
+                </div>
+                <div className="unit-toggle" role="group" aria-label="Air sensor">
+                    {[BME280, BME680].map((sensor) => (
+                        <button
+                            key={sensor}
+                            type="button"
+                            className={airSensor === sensor ? "unit-option active" : "unit-option"}
+                            onClick={() => setAirSensor(sensor)}
+                            aria-pressed={airSensor === sensor}
+                        >
+                            {AIR_SENSOR_LABEL[sensor]}
+                        </button>
+                    ))}
                 </div>
             </div>
         </div>

@@ -44,7 +44,9 @@ function toleranceText(metric, tol) {
     return `${tol}${UNIT_LABEL[metric] ?? ""}`;
 }
 
-function SensorCard({ title, value, min, max, metric, subtitle }) {
+// `sensorNote` (optional) replaces the info panel's Sensor line, e.g. which of
+// the two air sensors this widget is showing right now
+function SensorCard({ title, value, min, max, metric, subtitle, sensorNote }) {
     const { tempUnit } = useTempUnit();
     const [infoOpen, setInfoOpen] = useState(false);
     const cardRef = useRef(null);
@@ -164,7 +166,7 @@ function SensorCard({ title, value, min, max, metric, subtitle }) {
                     <p>{info.measures}</p>
                     <dl>
                         <dt>Sensor</dt>
-                        <dd>{info.sensor}</dd>
+                        <dd>{sensorNote ?? info.sensor}</dd>
                         <dt>Unit</dt>
                         <dd>{info.unit}</dd>
                         {!displayOnly && (

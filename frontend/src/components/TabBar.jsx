@@ -17,7 +17,7 @@ import "../styles/tabBar.css";
 const TABS = [
     { id: "dashboard",  label: "Dashboard",  description: "Live camera, device controls, sensor readings and 24-hour charts" },
     { id: "settings",   label: "Settings",   description: "Manage your threshold profiles and choose which one to use" },
-    { id: "appearance", label: "Appearance", description: "App theme and the temperature unit (°C or °F)" },
+    { id: "appearance", label: "Appearance", description: "App theme, sensor readings and the temperature unit (°C or °F)" },
     { id: "account",    label: "Account",    description: "Your account's information and management options" },
 ];
 

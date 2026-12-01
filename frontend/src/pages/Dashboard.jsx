@@ -18,6 +18,8 @@ import CameraWidget from "../components/CameraWidget.jsx";
 import AlertsButton from "../components/AlertsButton.jsx";   // NEW
 import ActuatorControls from "../components/ActuatorControls.jsx";
 import DashboardSection from "../components/DashboardSection.jsx";
+import { useAirSensor } from "../contexts/AirSensorContext.jsx";
+import { AIR_SENSOR_LABEL, BME280, BME680 } from "../utils/airSensor.js";
 import "../styles/dashboardEnter.css";   // fade-in / slide-up when the dashboard appears
 
 
@@ -36,6 +38,17 @@ function Dashboard({
     onSaveLightSchedule,
     onSetAutomatic,
 }) {
+    // Air temperature / humidity come from the sensor picked in Appearance
+    // The demo's mock data has no per-sensor values, so it is plain ones
+    const { airSensor } = useAirSensor();
+    const otherSensor = airSensor === BME280 ? BME680 : BME280;
+    const airNow = current?.byAirSensor?.[airSensor]
+        ?? { temperature: current?.temperature, humidity: current?.humidity };
+    const airCharts = charts?.byAirSensor?.[airSensor]
+        ?? { temperature: charts?.temperature, humidity: charts?.humidity };
+    const sensorName = AIR_SENSOR_LABEL[airSensor];
+    const airSourceNote = `${sensorName}, chosen in Appearance (the ${AIR_SENSOR_LABEL[otherSensor]} measures this too)`;
+
 
     //"dashboard-enter" = fade-in / slide-up entrance (styles/dashboardEnter.css)
     return (
@@ -66,14 +79,16 @@ function Dashboard({
                     <SensorCard
                         title="Air Temperature"
                         metric="temperature"
-                        value={current?.temperature ?? 0}
+                        value={airNow.temperature}
+                        sensorNote={airSourceNote}
                         min={thresholds?.temperature?.min ?? 0}
                         max={thresholds?.temperature?.max ?? 0}
                     />
                     <SensorCard
                         title="Air Humidity"
                         metric="humidity"
-                        value={current?.humidity ?? 0}
+                        value={airNow.humidity}
+                        sensorNote={airSourceNote}
                         min={thresholds?.humidity?.min ?? 0}
                         max={thresholds?.humidity?.max ?? 0}
                     />
@@ -114,16 +129,16 @@ function Dashboard({
             <DashboardSection title="Charts (Last 24 hours)" className="dashboard-section--history">
                 <div className="sensor-chart-grid">
                     <SensorChart
-                        title="Air Temperature Chart"
+                        title={`Air Temperature Chart (${sensorName})`}
                         metric="temperature"
-                        data={charts?.temperature?.data ?? []}
-                        timestamps={charts?.temperature?.timestamps ?? []}
+                        data={airCharts.temperature?.data ?? []}
+                        timestamps={airCharts.temperature?.timestamps ?? []}
                     />
                     <SensorChart
-                        title="Air Humidity Chart"
+                        title={`Air Humidity Chart (${sensorName})`}
                         metric="humidity"
-                        data={charts?.humidity?.data ?? []}
-                        timestamps={charts?.humidity?.timestamps ?? []}
+                        data={airCharts.humidity?.data ?? []}
+                        timestamps={airCharts.humidity?.timestamps ?? []}
                     />
                     <SensorChart
                         title="Gas Resistance Chart (kΩ)"

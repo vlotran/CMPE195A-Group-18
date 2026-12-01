@@ -32,7 +32,7 @@ export function mapActiveConfigToThresholds(config) {
             min: config?.ph_min ?? 0,
             max: config?.ph_max ?? 0,
         },
-        // NEW: BME680 thresholds
+        // BME680 thresholds
         pressure: {
             min: config?.pressure_min ?? 0,
             max: config?.pressure_max ?? 0,
@@ -66,6 +66,13 @@ export function mapLatestReadingsToCurrent(latestResponse) {
     
     let latestTimestamp = null;
 
+    // Air temperature / humidity per sensor; the dashboard shows the one the
+    // user picked in Appearance (contexts/AirSensorContext.jsx)
+    const byAirSensor = {
+        bme280: { temperature: null, humidity: null },
+        bme680: { temperature: null, humidity: null },
+    };
+
     rows.forEach((row) => {
         if (!latestTimestamp || (row.timestamp && row.timestamp > latestTimestamp)) {
             latestTimestamp = row.timestamp;
@@ -78,6 +85,8 @@ export function mapLatestReadingsToCurrent(latestResponse) {
             if (row.humidity !== null && row.humidity !== undefined) {
                 humidity = row.humidity;
             }
+            byAirSensor[row.sensor_type].temperature = row.temperature ?? null;
+            byAirSensor[row.sensor_type].humidity = row.humidity ?? null;
         }
 
         // Pressure and gas resistance are taken from the BME680 only
@@ -114,6 +123,7 @@ export function mapLatestReadingsToCurrent(latestResponse) {
         ec,
         water_temperature: waterTemperature,
         timestamp: latestTimestamp,
+        byAirSensor,   // { bme280: {temperature, humidity}, bme680: {...} }
     };
 }
 
@@ -124,6 +134,20 @@ export const ohmsToKohm = (ohms) => Number(ohms) / 1000;
 export function mapGasResistanceChart(historicalResponse) {
     const chart = mapHistoricalRowsToMetricChart(historicalResponse, "gas_resistance");
     return { ...chart, data: chart.data.map(ohmsToKohm) };
+}
+
+// Air temperature + humidity history for each sensor (same shape as the other charts)
+export function mapAirSensorCharts(bme280History, bme680History) {
+    return {
+        bme280: {
+            temperature: mapHistoricalRowsToMetricChart(bme280History, "temperature"),
+            humidity: mapHistoricalRowsToMetricChart(bme280History, "humidity"),
+        },
+        bme680: {
+            temperature: mapHistoricalRowsToMetricChart(bme680History, "temperature"),
+            humidity: mapHistoricalRowsToMetricChart(bme680History, "humidity"),
+        },
+    };
 }
 
 export function mapHistoricalRowsToMetricChart(historicalResponse, metricKey) {
@@ -150,7 +174,7 @@ export function buildDashboardData({
     temperatureHistory,
     humidityHistory,
     phHistory,
-    bme680History,   // NEW
+    bme680History,   
     ecHistory,
 }) {
     return {
@@ -165,7 +189,7 @@ export function buildDashboardData({
             humidity: mapHistoricalRowsToMetricChart(humidityHistory, "humidity"),
             ph: mapHistoricalRowsToMetricChart(phHistory, "ph"),
 
-            pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),     // NEW
+            pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),     
             gas_resistance: mapGasResistanceChart(bme680History),   // kOhm
             tds_ppm: mapHistoricalRowsToMetricChart(ecHistory, "tds_ppm"),
             water_temperature: mapHistoricalRowsToMetricChart(ecHistory, "water_temperature"),

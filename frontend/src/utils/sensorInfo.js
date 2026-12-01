@@ -14,13 +14,13 @@
 export const SENSOR_INFO = {
     temperature: {
         measures: "Temperature of the air around the plants.",
-        sensor: "BME280 and BME680 (the card shows the most recent reading from either one)",
+        sensor: "BME280 or BME680, whichever is chosen in Appearance",   // Dashboard passes the exact one
         unit: "°C or °F. Change the unit in Appearance.",
         notes: [],
     },
     humidity: {
         measures: "Relative humidity: how much water vapor the air holds compared with the most it could hold at this temperature.",
-        sensor: "BME280 and BME680 (the card shows the most recent reading from either one)",
+        sensor: "BME280 or BME680, whichever is chosen in Appearance",   // Dashboard passes the exact one
         unit: "% (0-100)",
         notes: [],
     },

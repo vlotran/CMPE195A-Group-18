@@ -16,6 +16,7 @@ import {
     mapLatestReadingsToCurrent,
     mapHistoricalRowsToMetricChart,
     mapGasResistanceChart,
+    mapAirSensorCharts,
 } from "../utils/transformers";
 
 export default function useDashboardData() {
@@ -40,8 +41,7 @@ export default function useDashboardData() {
                     systemStatus,
                     latestReadings,
                     activeConfig,
-                    tempHistory,
-                    humidityHistory,
+                    bme280History,   // air temperature + humidity
                     phHistory,
                     bme680History,   // pressure + gas resistance
                     ecHistory,       // TDS (ppm) + water temperature
@@ -51,10 +51,10 @@ export default function useDashboardData() {
                     fetchActiveConfiguration(),
                     // 24h at a 30s read interval = 2,880 rows; 3,000 leaves headroom.
                     // Chart AND the expanded-view average both use this same data.
-                    fetchHistoricalData({ sensorType: "bme280", hours: 24, limit: 3000 }),
+                    // (one BME280 fetch feeds both air charts; was fetched twice)
                     fetchHistoricalData({ sensorType: "bme280", hours: 24, limit: 3000 }),
                     fetchHistoricalData({ sensorType: "ph",     hours: 24, limit: 3000 }),
-                    // one BME680 fetch feeds both new charts
+                    // one BME680 fetch: gas resistance, pressure, and its own air temp + humidity
                     fetchHistoricalData({ sensorType: "bme680", hours: 24, limit: 3000 }),
                     fetchHistoricalData({ sensorType: "ec",     hours: 24, limit: 3000 }),
                 ]);
@@ -63,18 +63,16 @@ export default function useDashboardData() {
                 setDevice(mapSystemStatusToDevice(systemStatus));
                 setCurrent(mapLatestReadingsToCurrent(latestReadings));
                 setThresholds(mapActiveConfigToThresholds(activeConfig));
-                setActiveProfile(activeConfig);   // NEW
+                setActiveProfile(activeConfig);   
 
                 setCharts({
-                    temperature: mapHistoricalRowsToMetricChart(
-                        tempHistory,
-                        "temperature"
-                    ),
-                    humidity: mapHistoricalRowsToMetricChart(
-                        humidityHistory,
-                        "humidity"
-                    ),
+                    temperature: mapHistoricalRowsToMetricChart(bme280History, "temperature"),
+                    humidity: mapHistoricalRowsToMetricChart(bme280History, "humidity"),
+                    
+                    // both sensors' air charts; Dashboard shows the one picked in Appearance
+                    byAirSensor: mapAirSensorCharts(bme280History, bme680History),
                     ph: mapHistoricalRowsToMetricChart(phHistory, "ph"),
+
                     // air pressure and gas resistance from BME680
                     pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),
                     gas_resistance: mapGasResistanceChart(bme680History),   // kOhm

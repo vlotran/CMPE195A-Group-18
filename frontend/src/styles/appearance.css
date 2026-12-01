@@ -22,6 +22,25 @@
     font-size: 0.95rem;
 }
 
+/* Label with a short explanation under it (Air sensor row) */
+.appearance-label-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    text-align: left;
+}
+
+.appearance-hint {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+/* keep segmented controls from shrinking when the label wraps */
+.unit-toggle {
+    flex: none;
+}
+
 /* Buttons: same look as Settings' "+ New Profile" (.btn-create) 
  * Default: accent outline + faint accent fill + accent text
  * Hover:   solid accent fill + contrasting text
