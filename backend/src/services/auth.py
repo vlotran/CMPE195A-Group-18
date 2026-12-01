@@ -38,7 +38,7 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
-    """Check a password against a stored hash. Never raises on bad input."""
+    """Check a password against a stored hash. Never raises on bad input"""
     try:
         scheme, n, r, p, salt_hex, digest_hex = stored.split("$")
         if scheme != "scrypt":
@@ -55,8 +55,19 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # A real hash of a random password. Login checks wrong emails against it, so
-# "no such email" takes as long as "wrong password" and can't be told apart.
+# "no such email" takes as long as "wrong password" and can't be told apart
 DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+
+
+# password reset codes
+RESET_CODE_MINUTES = 10        # how long an emailed code works
+RESET_CODE_MAX_ATTEMPTS = 3    # wrong attempts before the code is thrown away
+RESET_CODE_RESEND_SECONDS = 60 # wait before another code is emailed
+
+
+def new_reset_code() -> str:
+    """Random 6-digit code, e.g. '048213' (leading zeros kept)."""
+    return f"{secrets.randbelow(10**6):06d}"
 
 
 def new_session_token() -> str:
