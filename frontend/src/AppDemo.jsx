@@ -30,7 +30,6 @@ const MOCK_PROFILES = [
         temp_min: 15, temp_max: 25,
         humidity_min: 50, humidity_max: 70,
         pressure_min: 990, pressure_max: 1030,   
-        aqi_min: 1, aqi_max: 2,                  
         is_active: true,
     },
     {
@@ -41,7 +40,6 @@ const MOCK_PROFILES = [
         temp_min: 20, temp_max: 30,
         humidity_min: 60, humidity_max: 80,
         pressure_min: 995, pressure_max: 1025,   
-        aqi_min: 1, aqi_max: 2,                  
         is_active: false,
     },
     {
@@ -52,7 +50,6 @@ const MOCK_PROFILES = [
         temp_min: 18, temp_max: 28,
         humidity_min: 40, humidity_max: 60,
         pressure_min: 990, pressure_max: 1030,   
-        aqi_min: 1, aqi_max: 1,                 
         is_active: false,
     },
 ];
@@ -63,7 +60,7 @@ const MOCK_CURRENT = {
     humidity: 49.9,
     ph: 6.9,
     pressure: 1013.25,   
-    aqi_score: 3,       
+    gas_resistance: 142.4,   // kOhm
     tds_ppm: 715,
     ec: 1.43,
     water_temperature: 19.9,
@@ -75,7 +72,7 @@ const MOCK_CHARTS = {
     humidity:    { data: [33, 55, 58, 60, 57, 62] },
     ph:          { data: [4.0, 6.1, 6.3, 6.5, 6.4] },
     pressure:    { data: [1011.2, 1012.0, 1013.4, 1012.8, 1014.1, 1013.25] },   
-    aqi_score:   { data: [1, 1, 2, 2, 3, 2, 3] },                              
+    gas_resistance: { data: [151.2, 148.7, 139.5, 132.8, 136.1, 142.4] },   // kOhm
     tds_ppm:     { data: [690, 702, 715, 709, 721, 715] },
     water_temperature: { data: [19.2, 19.5, 19.9, 20.1, 19.8, 19.9] },
 };
@@ -118,10 +115,6 @@ function AppDemo() {
             min: activeProfile?.pressure_min ?? 990,
             max: activeProfile?.pressure_max ?? 1030,
         },
-        aqi_score: {
-            min: activeProfile?.aqi_min ?? 1,
-            max: activeProfile?.aqi_max ?? 2,
-        },
         tds_ppm: {
             min: activeProfile?.tds_min ?? 600,
             max: activeProfile?.tds_max ?? 900,
@@ -147,8 +140,7 @@ function AppDemo() {
             temp_min: 18, temp_max: 28,
             humidity_min: 50, humidity_max: 70,
             pressure_min: 990, pressure_max: 1030,   
-            aqi_min: 1, aqi_max: 2,                  
-        });
+            });
         setModalOpen(true);
     };
 

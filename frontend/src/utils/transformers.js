@@ -37,10 +37,6 @@ export function mapActiveConfigToThresholds(config) {
             min: config?.pressure_min ?? 0,
             max: config?.pressure_max ?? 0,
         },
-        aqi_score: {
-            min: config?.aqi_min ?? 0,
-            max: config?.aqi_max ?? 0,
-        },
         // Water: TDS (ppm, 500 scale) and water temperature (C)
         tds_ppm: {
             min: config?.tds_min ?? 0,
@@ -61,7 +57,7 @@ export function mapLatestReadingsToCurrent(latestResponse) {
     let ph = null;
 
     let pressure = null;    // NEW
-    let aqiScore = null;    // NEW
+    let gasResistance = null;   // BME680 raw gas resistance, kOhm (display only)
 
     // TDS/EC sensor (display only, no thresholds yet)
     let tdsPpm = null;
@@ -84,14 +80,14 @@ export function mapLatestReadingsToCurrent(latestResponse) {
             }
         }
 
-        // NEW: pressure + air quality score are taken from the BME680 only
+        // Pressure and gas resistance are taken from the BME680 only
         // (the BME280 also reports pressure; we ignore it on purpose)
         if (row.sensor_type === "bme680") {
             if (row.pressure !== null && row.pressure !== undefined) {
                 pressure = row.pressure;
             }
-            if (row.aqi_score !== null && row.aqi_score !== undefined) {
-                aqiScore = row.aqi_score;
+            if (row.gas_resistance !== null && row.gas_resistance !== undefined) {
+                gasResistance = ohmsToKohm(row.gas_resistance);
             }
         }
 
@@ -113,12 +109,21 @@ export function mapLatestReadingsToCurrent(latestResponse) {
         humidity,
         ph,
         pressure,               // NEW
-        aqi_score: aqiScore,    // NEW
+        gas_resistance: gasResistance,   // kOhm
         tds_ppm: tdsPpm,
         ec,
         water_temperature: waterTemperature,
         timestamp: latestTimestamp,
     };
+}
+
+// The BME680 reports gas resistance in ohms (e.g. 142350); the dashboard shows kOhm
+export const ohmsToKohm = (ohms) => Number(ohms) / 1000;
+
+// Gas resistance history in kOhm (same shape as mapHistoricalRowsToMetricChart)
+export function mapGasResistanceChart(historicalResponse) {
+    const chart = mapHistoricalRowsToMetricChart(historicalResponse, "gas_resistance");
+    return { ...chart, data: chart.data.map(ohmsToKohm) };
 }
 
 export function mapHistoricalRowsToMetricChart(historicalResponse, metricKey) {
@@ -161,7 +166,7 @@ export function buildDashboardData({
             ph: mapHistoricalRowsToMetricChart(phHistory, "ph"),
 
             pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),     // NEW
-            aqi_score: mapHistoricalRowsToMetricChart(bme680History, "aqi_score"),   // NEW
+            gas_resistance: mapGasResistanceChart(bme680History),   // kOhm
             tds_ppm: mapHistoricalRowsToMetricChart(ecHistory, "tds_ppm"),
             water_temperature: mapHistoricalRowsToMetricChart(ecHistory, "water_temperature"),
 

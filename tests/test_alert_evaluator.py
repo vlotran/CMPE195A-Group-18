@@ -19,7 +19,7 @@ CONFIG = SimpleNamespace(
     humidity_min=40.0, humidity_max=80.0,
     ph_min=5.5, ph_max=6.5,
     pressure_min=990.0, pressure_max=1030.0,   # NEW: tolerance 10 hPa
-    aqi_min=1, aqi_max=2,                      # NEW: tolerance 1 step
+    aqi_min=1, aqi_max=2,                      # ignored: gas metrics don't alert
     tds_min=600, tds_max=900,                  # tolerance 100 ppm
     water_temp_min=18.0, water_temp_max=22.0,  # tolerance 2 C
 )
@@ -138,16 +138,12 @@ def test_ph_uses_its_own_tolerance(ev):
 # remove test for air pressure 
 
 
-@pytest.mark.parametrize("score,expected", [
-    (1, None),                    # Good, in range
-    (2, None),                    # Moderate, in range
-    (3, AlertState.WARNING),      # Poor, one step over
-    (4, AlertState.DANGER),       # Unhealthy, two steps over
+@pytest.mark.parametrize("metric,value", [
+    ("aqi_score", 4),             # old 1-4 score: no longer alerts, even at "Unhealthy"
+    ("gas_resistance", 20000),    # raw ohms: display only, never alerts
 ])
-
-def test_aqi_score_bands(ev, score, expected):
-    t = feed(ev, score, n=2, sensor="bme680", metric="aqi_score")
-    assert (t.to_state if t else None) == expected
+def test_bme680_gas_metrics_never_alert(ev, metric, value):
+    assert feed(ev, value, n=3, sensor="bme680", metric=metric) is None
 
 
 @pytest.mark.parametrize("ppm,expected", [

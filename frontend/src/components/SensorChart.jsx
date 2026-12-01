@@ -5,14 +5,14 @@ import { toDisplayTemp, tempSymbol } from "../utils/units.js";
 import { pickBucketMs, bucketSeries, splitAtGaps } from "../utils/downsample.js";   // NEW
 
 // Suffix for non-temperature metrics; temperature comes from the context
-const UNIT_LABEL = { humidity: "%", ph: "", pressure: " hPa", aqi_score: "", tds_ppm: " ppm" };
+const UNIT_LABEL = { humidity: "%", ph: "", pressure: " hPa", gas_resistance: " kΩ", tds_ppm: " ppm" };
 
 // Metrics stored in Celsius and shown in the user's chosen unit
 const TEMP_METRICS = new Set(["temperature", "water_temperature"]);
 
 // NEW: the y-axis column is 42px wide, too narrow for "1013.3 hPa", so pressure
 // axis labels show the number only (the unit is in the chart title, tooltip and footer)
-const AXIS_HIDE_UNIT = new Set(["pressure", "tds_ppm"]);
+const AXIS_HIDE_UNIT = new Set(["pressure", "tds_ppm", "gas_resistance"]);
 
 // Chart vertical padding (in viewBox %)
 const TOP_PADDING = 15;
@@ -33,9 +33,10 @@ const HOUR_STEPS = [1, 2, 3, 4, 6, 12, 24];
 // Stats (average, min, max) still use every raw reading.
 
 const MAX_POINTS = { collapsed: 400, expanded: 850 };
-//  Air Quality is a 1-4 score: keep the WORST score per bucket and draw steps
-// (averaging scores would give meaningless values like 1.6)
-const STEP_METRICS = new Set(["aqi_score"]);
+// Step metrics are whole-number scores: keep the WORST value per bucket and draw
+// steps (averaging scores gives meaningless values like 1.6). None right now:
+// the old 1-4 Air Quality score was replaced by raw gas resistance (a normal line).
+const STEP_METRICS = new Set([]);
 // break the line when readings are missing for more than this many buckets
 // (e.g. the Pi was offline), instead of drawing a straight line across the gap
 const GAP_BUCKETS = 3;
@@ -110,11 +111,11 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
         const { values, times, minValue, maxValue, tStart, tEnd } = raw;
         const spanMs = tEnd - tStart;
 
-        // one point per time bucket (average, or worst score for Air Quality)
+        // one point per time bucket (average, or worst score for step metrics)
         const bucketMs = pickBucketMs(spanMs, isExpanded ? MAX_POINTS.expanded : MAX_POINTS.collapsed);
         const buckets = bucketSeries(values, times, bucketMs, isStep ? "max" : "mean");
 
-        // Y range: Air Quality uses whole-number ticks (1, 2, 3...); others the data range
+        // Y range: step metrics use whole-number ticks (1, 2, 3...); others the data range
         let yMin = minValue;
         let yMax = maxValue;
         if (isStep) {
@@ -131,7 +132,7 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
             x: getX(b.t), y: getY(b.value), value: b.value, start: b.start, count: b.count,
         }));
 
-        // one polyline per continuous segment; steps for Air Quality
+        // one polyline per continuous segment; steps for step metrics
         const lines = splitAtGaps(buckets, bucketMs * GAP_BUCKETS).map((seg) => {
             const pts = [];
             seg.forEach((b, i) => {
@@ -143,7 +144,7 @@ function SensorChart({title, metric, data = [], timestamps = []}) {
             return pts.join(" ");
         });
 
-        // Y-axis ticks: Air Quality = whole numbers; others evenly spaced
+        // Y-axis ticks: step metrics = whole numbers; others evenly spaced
         const tickValues = isStep
             ? Array.from({ length: yMax - yMin + 1 }, (_, i) => yMin + i)
             : Array.from({ length: TICK_COUNT + 1 }, (_, i) => yMin + (range * i) / TICK_COUNT);

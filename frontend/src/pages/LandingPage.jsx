@@ -172,10 +172,6 @@ function LandingPage({ onLogin }) {
 
             {/* Bottom */}
             <section className="landing-bottom">
-
-                <h2>
-                    Your plants. Your data. Your control.
-                </h2>
                 <p className="team-heading">
                     GROUP 18 MEMBERS
                 </p>

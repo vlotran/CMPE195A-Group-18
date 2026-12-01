@@ -12,7 +12,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 **Works end to end now:**
 - Sensors -> Raspberry Pi -> FastAPI -> SQLite -> React dashboard
 
-- Four metrics on the dashboard air temperature, air humidity, air quality score and water pH (each with a sensor data widget and a 24-hour chart)
+- Four metrics on the dashboard air temperature, air humidity, gas resistance (raw BME680 reading, display only) and water pH (each with a sensor data widget and a 24-hour chart)
 
 - Live camera view of the plants on the dashboard (Arducam V3 camera)
 
@@ -40,7 +40,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 ![ArchitectureDiagram](docs\system-architecture\ArchitectureDiagram.png)
 - **Sensors:** 
     + BME280: Air temperature (C), air humidity (%)
-    + BME680: Air temperature (C), air humidity (%), air quality
+    + BME680: Air temperature (C), air humidity (%), gas resistance (kΩ; higher = cleaner air)
     + Atlas Scientific EZO-pH: Water pH (0–14)
     + Analog TDS/EC board via ADS1115 + DS18B20: Water TDS (ppm, 500 scale), EC (mS/cm) and water temperature, shown on the dashboard (no alerts yet)
 - **Live Camera:** Arducam V3 using Picamera2 to stream MJPEG to the dashboard. The browser gets a short-lived stream token, so the login token never appears in a URL. Without a camera, the widget shows "unavailable" and everything else keeps working.

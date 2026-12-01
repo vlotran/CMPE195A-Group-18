@@ -15,13 +15,15 @@ import {
     mapActiveConfigToThresholds,
     mapLatestReadingsToCurrent,
     mapHistoricalRowsToMetricChart,
+    mapGasResistanceChart,
 } from "../utils/transformers";
 
 export default function useDashboardData() {
     const [device, setDevice] = useState(null);
     const [current, setCurrent] = useState(null);
     const [thresholds, setThresholds] = useState(null);
-    // NEW: the active profile itself (name, description, all min/max), for ProfileIndicator
+
+    // the active profile itself (name, description, all min/max), for ProfileIndicator
     const [activeProfile, setActiveProfile] = useState(null);
     const [charts, setCharts] = useState(null);
 
@@ -41,7 +43,7 @@ export default function useDashboardData() {
                     tempHistory,
                     humidityHistory,
                     phHistory,
-                    bme680History,   // NEW: pressure + air quality score
+                    bme680History,   // pressure + gas resistance
                     ecHistory,       // TDS (ppm) + water temperature
                 ] = await Promise.all([
                     fetchSystemStatus(),
@@ -52,7 +54,7 @@ export default function useDashboardData() {
                     fetchHistoricalData({ sensorType: "bme280", hours: 24, limit: 3000 }),
                     fetchHistoricalData({ sensorType: "bme280", hours: 24, limit: 3000 }),
                     fetchHistoricalData({ sensorType: "ph",     hours: 24, limit: 3000 }),
-                    // NEW: one BME680 fetch feeds both new charts
+                    // one BME680 fetch feeds both new charts
                     fetchHistoricalData({ sensorType: "bme680", hours: 24, limit: 3000 }),
                     fetchHistoricalData({ sensorType: "ec",     hours: 24, limit: 3000 }),
                 ]);
@@ -73,9 +75,9 @@ export default function useDashboardData() {
                         "humidity"
                     ),
                     ph: mapHistoricalRowsToMetricChart(phHistory, "ph"),
-                    // air pressure and aqi from BME680
+                    // air pressure and gas resistance from BME680
                     pressure: mapHistoricalRowsToMetricChart(bme680History, "pressure"),
-                    aqi_score: mapHistoricalRowsToMetricChart(bme680History, "aqi_score"),
+                    gas_resistance: mapGasResistanceChart(bme680History),   // kOhm
                     tds_ppm: mapHistoricalRowsToMetricChart(ecHistory, "tds_ppm"),
                     water_temperature: mapHistoricalRowsToMetricChart(ecHistory, "water_temperature"),
                 });

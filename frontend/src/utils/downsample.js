@@ -5,8 +5,8 @@
  * so the line turns into a smear. bucketSeries() groups readings into equal time
  * buckets (5 minutes) and returns 1 point per bucket:
  *   - mode "mean": average of the bucket (temperature, humidity, pH, ...)
- *   - mode "max":  highest value in the bucket (Air Quality: keep the worst score,
- *                  since averaging 1-4 scores gives meaningless values like 1.6)
+ *   - mode "max":  highest value in the bucket (for whole-number scores: keep the
+ *                  worst, since averaging 1-4 scores gives meaningless values like 1.6)
  *
  * Points carry their real time (ms), so the chart can place them by time and show
  * gaps (the Pi was offline) instead of squeezing them out.

@@ -157,26 +157,7 @@ function ProfileModal({profile, onSave, onClose}) {
 
                 {/* REMOVED: Air Pressure range (no longer used) */}
 
-                {/* Air Quality Score Range (BME680): 1 Good, 2 Moderate, 3 Poor, 4 Unhealthy */}
-                <h3 className="range-header aqi">Air Quality Score (1 Good – 4 Unhealthy)</h3>
-                <div className="form-row">
-                    <div className="form-group">
-                        <label className="form-label">Min</label>
-                        <input className="form-input" type="number"
-                            step="1" min="1" max="4"
-                            value={form.aqi_min ?? ""}
-                            onChange={(e) => updateNumber("aqi_min", e.target.value)} 
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label className="form-label">Max</label>
-                        <input className="form-input" type="number"
-                            step="1" min="1" max="4"
-                            value={form.aqi_max ?? ""}
-                            onChange={(e) => updateNumber("aqi_max", e.target.value)} 
-                        />
-                    </div>
-                </div>
+                {/* REMOVED: Air Quality Score range. Gas resistance is display only (no thresholds) */}
 
                 {/* Water TDS (TDS/EC sensor): ppm on the 500 scale */}
                 <h3 className="range-header tds">Water TDS (ppm, 500 scale)</h3>

@@ -9,7 +9,7 @@ import "../styles/sensorCard.css";
  *  Humidity: %
  *  pH: double
  *  Air Pressure: hPa (BME680)
- *  Air Quality Score: 1-4 (BME680)
+ *  Gas Resistance: kOhm (BME680, display only: higher = cleaner air)
  *  Water TDS: ppm (500 scale), Water Temp: C or F (TDS/EC sensor)
  *  status: Normal/Warning/Danger
  *
@@ -20,18 +20,15 @@ import "../styles/sensorCard.css";
 
 // Must match TOLERANCE in backend/src/services/alert_evaluator.py
 const TOLERANCE = {
-    temperature: 2.0, humidity: 5.0, ph: 0.3, pressure: 10.0, aqi_score: 1,
+    temperature: 2.0, humidity: 5.0, ph: 0.3, pressure: 10.0,
     tds_ppm: 100, water_temperature: 2.0,
 };
 
 // Suffix for non-temperature metrics; temperature comes from the context
-const UNIT_LABEL = { humidity: " %", ph: "", pressure: " hPa", aqi_score: "", tds_ppm: " ppm" };
+const UNIT_LABEL = { humidity: " %", ph: "", pressure: " hPa", gas_resistance: " kΩ", tds_ppm: " ppm" };
 
 // Metrics stored in Celsius and shown in the user's chosen unit
 const TEMP_METRICS = new Set(["temperature", "water_temperature"]);
-
-// NEW: meaning of each air quality score, shown as a hover hint on the card
-const AQI_LABEL = { 1: "Good", 2: "Moderate", 3: "Poor", 4: "Unhealthy" };
 
 // removed unused `unit` prop (units come from UNIT_LABEL / the temp context)
 function SensorCard({ title, value, min, max, metric, subtitle, hint: hintProp }) {
@@ -45,7 +42,7 @@ function SensorCard({ title, value, min, max, metric, subtitle, hint: hintProp }
             ? "—"
             : TEMP_METRICS.has(metric)
                 ? formatTemp(n, tempUnit)
-                : `${metric === "tds_ppm" ? Math.round(n) : n}${UNIT_LABEL[metric] ?? ""}`;
+                : `${metric === "tds_ppm" || metric === "gas_resistance" ? Math.round(n) : n}${UNIT_LABEL[metric] ?? ""}`;
         return (
             <div className="sensor-card info" title={hintProp}>
                 <h3>{title}</h3>
@@ -80,7 +77,7 @@ function SensorCard({ title, value, min, max, metric, subtitle, hint: hintProp }
         status = "danger";
     }
     // Convert only for display, as the last step
-    // NEW: pressure rounded to 1 decimal so "1013.25 hPa" doesn't overflow the card
+    // pressure rounded to 1 decimal so "1013.25 hPa" doesn't overflow the card
     const shown = metric === "pressure" ? Number(currentValue.toFixed(1))
         : metric === "tds_ppm" ? Math.round(currentValue)
         : currentValue;
@@ -88,10 +85,7 @@ function SensorCard({ title, value, min, max, metric, subtitle, hint: hintProp }
         TEMP_METRICS.has(metric) ? formatTemp(currentValue, tempUnit) 
                                 : `${shown}${UNIT_LABEL[metric] ?? ""}`;
 
-    // NEW: hover hint explaining the 1-4 scale (other cards have no hint)
-    const hint = metric === "aqi_score"
-        ? `${AQI_LABEL[currentValue] ?? "Unknown"} (1 Good · 2 Moderate · 3 Poor · 4 Unhealthy)`
-        : hintProp;
+    const hint = hintProp;
 
     return (
         <div className={`sensor-card ${status}${subtitle ? " has-subtitle" : ""}`} title={hint}>

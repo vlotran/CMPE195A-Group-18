@@ -5,7 +5,7 @@
  * Props:
  *  - profile: {id, name, description, ph_min, ph_max, temp_min, temp_max
  *              humidity_min, humidity_max,
- *              aqi_min, aqi_max,  tds_min, tds_max,
+ *              tds_min, tds_max,
  *              water_temp_min, water_temp_max,
  *              is_active}
  *  - onEdit(profile)
@@ -96,10 +96,7 @@ function ProfileCard({profile, onEdit, onDuplicate, onUse, onDelete}) {
 
                 {/* REMOVED: Air Pressure (no longer used) */}
 
-                <div className="threshold-item aqi">
-                    <div className="threshold-label">Air Quality Score</div>
-                    <div className="threshold-range">{profile.aqi_min ?? "--"} - {profile.aqi_max ?? "--"}</div>
-                </div>
+                {/* REMOVED: Air Quality Score (gas resistance is display only) */}
 
                 <div className="threshold-item tds">
                     <div className="threshold-label">Water TDS</div>

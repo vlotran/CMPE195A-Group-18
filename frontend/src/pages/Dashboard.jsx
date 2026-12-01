@@ -1,8 +1,8 @@
 /**
  * Dashboard.jsx so that it can be used in both App.jsx and AppdDemo.jsx without duplication
  *
- * Displays sensor cards (Air Temperature, Air Humidity, Air Quality, Water pH,
- * Water TDS, Water Temp) and their historical charts. Air Quality comes from
+ * Displays sensor cards (Air Temperature, Air Humidity, Gas Resistance, Water pH,
+ * Water TDS, Water Temp) and their historical charts. Gas resistance comes from
  * the BME680; TDS and water temperature from the TDS/EC sensor + DS18B20.
  * Extracted from App.jsx so each page has its own component
  */
@@ -72,14 +72,15 @@ function Dashboard({
                     min={thresholds?.humidity?.min ?? 0}
                     max={thresholds?.humidity?.max ?? 0}
                 />
-                {/* Title shortened from "Air Quality Score": the full name wraps
-                    to two lines on the 150px card and breaks the row alignment */}
+                {/* Raw BME680 gas resistance, display only (no min/max -> no status or alerts).
+                    Replaces the old 1-4 "Air Quality" score, which came from uncalibrated
+                    cutoffs; normal values differ from sensor to sensor. */}
                 <SensorCard
-                    title="Air Quality"
-                    metric="aqi_score"
-                    value={current?.aqi_score ?? 0}
-                    min={thresholds?.aqi_score?.min ?? 0}
-                    max={thresholds?.aqi_score?.max ?? 0}
+                    title="Gas Resistance"
+                    metric="gas_resistance"
+                    value={current?.gas_resistance}
+                    subtitle="Higher = cleaner air"
+                    hint="Raw BME680 gas sensor reading. VOCs in the air lower the resistance, so a drop means more VOCs. Humidity also lowers it."
                 />
             </section>
 
@@ -123,10 +124,10 @@ function Dashboard({
                     timestamps={charts?.humidity?.timestamps ?? []}
                 />
                 <SensorChart
-                    title="Air Quality Chart"
-                    metric="aqi_score"
-                    data={charts?.aqi_score?.data ?? []}
-                    timestamps={charts?.aqi_score?.timestamps ?? []}
+                    title="Gas Resistance Chart (kΩ)"
+                    metric="gas_resistance"
+                    data={charts?.gas_resistance?.data ?? []}
+                    timestamps={charts?.gas_resistance?.timestamps ?? []}
                 />
                 <SensorChart
                     title="Water pH Chart"
