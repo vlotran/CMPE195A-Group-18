@@ -1,0 +1,32 @@
+/* Dashboard section: "Section name" + divider, then the section's content.
+   Only theme variables, so it follows light / dark mode automatically. */
+
+.dashboard-section + .dashboard-section {
+    margin-top: 40px;
+}
+
+.dashboard-section-header {
+    margin-bottom: 18px;
+}
+
+.dashboard-section-title {
+    margin: 0 0 10px;
+    font-size: 1.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-align: left;  
+    font-family: var(--font-heading);   
+    color: var(--accent);               
+}
+
+/* Accent segment on the left, then a faint full-width line */
+.dashboard-section-divider {
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+/* The section spacing replaces these old one-off margins */
+.dashboard-section .camera-actuator-layout {
+    margin-bottom: 0;
+}
