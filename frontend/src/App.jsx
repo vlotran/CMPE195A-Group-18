@@ -92,6 +92,8 @@ function App() {
                     user={user}
                     onLogout={handleLogout}
                     onAccountDeleted={() => setAccountDeleted(true)}
+                    // NEW: password reset signs out every session -> landing page
+                    onPasswordReset={() => setUser(null)}
                 />
                 {/* Shown here (not in the Account page) so it stays put while the
                     dashboard behind it re-renders. Its backdrop blocks clicks on the
@@ -105,7 +107,7 @@ function App() {
  * The dashboard for a signed-in user.
  * this was the body of App; it now only mounts after login.
  */
-function AuthedApp({ user, onLogout, onAccountDeleted }) {
+function AuthedApp({ user, onLogout, onAccountDeleted, onPasswordReset }) {
     const {
         device, current, thresholds, charts,
         activeProfile, refreshProfile, 
@@ -142,7 +144,11 @@ function AuthedApp({ user, onLogout, onAccountDeleted }) {
     // NEW: Account page doesn't need sensor data either
     const accountPage = (
         <main className="dashboard">
-            <Account user={user} onAccountDeleted={onAccountDeleted} />
+            <Account
+                user={user}
+                onAccountDeleted={onAccountDeleted}
+                onPasswordReset={onPasswordReset}
+            />
         </main>
     );
 

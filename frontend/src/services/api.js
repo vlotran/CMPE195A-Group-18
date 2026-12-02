@@ -117,6 +117,31 @@ export async function loginUser({ email, password, remember }) {
     return result.user;
 }
 
+/**
+ * POST /api/auth/password-reset/request: email a 6-digit reset code.
+ * The backend answers the same whether or not the email has an account.
+ */
+export async function requestPasswordReset(email) {
+    return fetchJSON("/api/auth/password-reset/request", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+    });
+}
+
+/**
+ * POST /api/auth/password-reset/confirm: check the code and set the new password.
+ * The backend signs out every session of the account, so the saved token
+ * (if signed in) is forgotten here too.
+ */
+export async function confirmPasswordReset({ email, code, newPassword }) {
+    const result = await fetchJSON("/api/auth/password-reset/confirm", {
+        method: "POST",
+        body: JSON.stringify({ email, code, new_password: newPassword }),
+    });
+    clearToken();
+    return result;
+}
+
 /** POST /api/auth/logout: ends the session on the server, then forgets the token */
 export async function logoutUser() {
     try {

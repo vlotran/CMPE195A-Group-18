@@ -3,8 +3,9 @@ Account emails: sent after sign-up and after an account is deleted.
 
 Each builder returns (subject, plain text, HTML). The HTML uses inline styles
 and a simple layout because mail apps strip <style> blocks and most modern CSS.
+
 Sending is done by email_service.send_email, which does nothing while email is
-turned off (no SMTP_USERNAME) and never raises.
+turned off (no SMTP_USERNAME) and never raises
 """
 
 import html
@@ -28,7 +29,7 @@ def build_welcome_email(name: str) -> tuple[str, str, str]:
     heading = "CONGRATULATIONS!"
     message = f"You have successfully signed up for {APP_NAME}."
     text = f"{heading}\n\nHi {name},\n\n{message}\n"
-    return f"Welcome to {APP_NAME}", text, _html(heading, "#2e7d32", name, message)
+    return f"Welcome to {APP_NAME}", text, _html(heading, "#5FAD56", name, message)
 
 
 def build_goodbye_email(name: str) -> tuple[str, str, str]:
@@ -36,4 +37,35 @@ def build_goodbye_email(name: str) -> tuple[str, str, str]:
     heading = "SORRY TO SEE YOU GO..."
     message = f"Your {APP_NAME} account and email have been successfully deleted."
     text = f"{heading}\n\nHi {name},\n\n{message}\n"
-    return f"Your {APP_NAME} account has been deleted", text, _html(heading, "#4b5563", name, message)
+    return f"Your {APP_NAME} account has been deleted", text, _html(heading, "#191970", name, message)
+
+
+def build_reset_code_email(name: str, code: str, minutes: int) -> tuple[str, str, str]:
+    """The 6-digit code for resetting a password."""
+    heading = "RESET YOUR PASSWORD"
+    message = (f"Use this code to reset your {APP_NAME} password. "
+                f"It expires in {minutes} minutes.")
+    ignore = "If you didn't ask to reset your password, you can ignore this email."
+    text = f"{heading}\n\nHi {name},\n\n{message}\n\n    {code}\n\n{ignore}\n"
+    html_body = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;color:#1f2933">'
+        f'<h2 style="margin:0 0 16px;color:#e8650a">{heading}</h2>'
+        f'<p style="margin:0 0 12px">Hi {html.escape(name)},</p>'
+        f'<p style="margin:0 0 16px">{html.escape(message)}</p>'
+        '<p style="margin:0 0 16px;padding:12px 0;font-size:32px;font-weight:bold;'
+        'letter-spacing:8px;text-align:center;background:#f3f4f6;border-radius:8px">'
+        f'{html.escape(code)}</p>'
+        f'<p style="margin:0;color:#6b7280;font-size:13px">{html.escape(ignore)}</p>'
+        '</div>'
+    )
+    return f"Your {APP_NAME} password reset code: {code}", text, html_body
+
+
+def build_password_changed_email(name: str) -> tuple[str, str, str]:
+    """Notice after a password was reset."""
+    heading = "PASSWORD CHANGED"
+    message = (f"Your {APP_NAME} password was just changed, and all devices were "
+                "signed out. If this wasn't you, reset your password right away "
+                "with \"Forgot password?\" on the sign-in page.")
+    text = f"{heading}\n\nHi {name},\n\n{message}\n"
+    return f"Your {APP_NAME} password was changed", text, _html(heading, "#5FAD56", name, message)

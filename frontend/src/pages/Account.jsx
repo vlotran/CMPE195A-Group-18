@@ -18,20 +18,23 @@
  * Props:
  *  - user: { name, email }
  *  - onAccountDeleted(): called after the account was deleted
+ *  - onPasswordReset():  NEW, called after OK on "Password Updated"
+ *                        (every session was signed out -> back to the landing page)
  */
 import React, { useState } from "react";
 import DeleteAccountDialog from "../components/DeleteAccountDialog.jsx";
+import ResetPasswordDialog from "../components/ResetPasswordDialog.jsx";
 import "../styles/dashboardEnter.css";   
 import "../styles/settings.css";   // .btn-create
 import "../styles/navbar.css";     // .nav-logout
 import "../styles/account.css";
 
-function Account({ user, onAccountDeleted }) {
+function Account({ user, onAccountDeleted, onPasswordReset }) {
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [resetOpen, setResetOpen] = useState(false);   // NEW
 
-    // Placeholders: these buttons do nothing until the features are built
+    // Placeholder: this button does nothing until the feature is built
     const handleChangeEmail = () => {};    // TODO: change email
-    const handleResetPassword = () => {};  // TODO: reset password
 
     return (
         <div className="account-page">
@@ -56,13 +59,23 @@ function Account({ user, onAccountDeleted }) {
 
             {/* Row 3: Reset Password next to Delete Account, on the right */}
             <div className="account-actions">
-                <button type="button" className="btn-create" onClick={handleResetPassword}>
+                <button type="button" className="btn-create" onClick={() => setResetOpen(true)}>
                     Reset Password
                 </button>
                 <button type="button" className="nav-logout" onClick={() => setConfirmOpen(true)}>
                     Delete Account
                 </button>
             </div>
+
+            {/* NEW: emails a code to the account's address right away */}
+            {resetOpen && (
+                <ResetPasswordDialog
+                    email={user.email}
+                    emailKnown
+                    onClose={() => setResetOpen(false)}
+                    onDone={onPasswordReset}
+                />
+            )}
 
             {confirmOpen && (
                 <DeleteAccountDialog

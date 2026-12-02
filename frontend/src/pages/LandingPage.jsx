@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ResetPasswordDialog from "../components/ResetPasswordDialog.jsx";
 
 import { loginUser, registerUser } from "../services/api.js"; 
 
@@ -31,6 +32,7 @@ function LandingPage({ onLogin }) {
     const [notice, setNotice] = useState("");           // green "account created" message
     const [busy, setBusy] = useState(false);            // disables the submit button while waiting
     const [signInEmail, setSignInEmail] = useState(""); // pre-fills Sign In after creating an account
+    const [resetEmail, setResetEmail] = useState(null); // NEW: "Forgot password?" popup (null = closed)
 
     // Switch popups and clear any old message
     const openLogin = () => { setAuthError(""); setShowCreateAccount(false); setShowLogin(true); };
@@ -58,6 +60,22 @@ function LandingPage({ onLogin }) {
             setAuthError(err.message || "Sign in failed. Please try again.");
             setBusy(false);
         }
+    };
+
+    // FORGOT PASSWORD (NEW)
+
+    // Opens the reset popup with whatever is typed in the Email box
+    const openForgotPassword = (e) => {
+        setResetEmail(e.currentTarget.form.elements.email.value);
+        setShowLogin(false);
+    };
+
+    // After the reset: back to Sign In, email filled in
+    const handleResetDone = (email) => {
+        setResetEmail(null);
+        setSignInEmail(email);
+        setNotice("Password updated. Sign in with your new password.");
+        openLogin();
     };
 
     // CREATE ACCOUNT
@@ -360,6 +378,7 @@ function LandingPage({ onLogin }) {
                                 <button
                                     type="button"
                                     className="forgot-password"
+                                    onClick={openForgotPassword}
                                 >
                                     Forgot password?
                                 </button>
@@ -390,6 +409,14 @@ function LandingPage({ onLogin }) {
                         </p>
                     </div>
                 </div>
+            )}
+            {/* NEW: FORGOT PASSWORD POPUP (code sent by email) */}
+            {resetEmail !== null && (
+                <ResetPasswordDialog
+                    email={resetEmail}
+                    onClose={() => { setResetEmail(null); openLogin(); }}
+                    onDone={handleResetDone}
+                />
             )}
             {/*CREATE ACCOUNT POPUP*/}
             {showCreateAccount && (
