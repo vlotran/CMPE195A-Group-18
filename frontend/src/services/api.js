@@ -142,6 +142,29 @@ export async function confirmPasswordReset({ email, code, newPassword }) {
     return result;
 }
 
+/**
+ * POST /api/auth/email-change/request: check the password and email a 6-digit
+ * code to the NEW address. Throws e.g. "Incorrect password" (403),
+ * "An account with this email already exists." (409) or "Please wait 42s..." (429).
+ */
+export async function requestEmailChange({ newEmail, password }) {
+    return fetchJSON("/api/auth/email-change/request", {
+        method: "POST",
+        body: JSON.stringify({ new_email: newEmail, password }),
+    });
+}
+
+/**
+ * POST /api/auth/email-change/confirm: check the code and switch the account
+ * to the new email. Returns the updated user; the user stays signed in.
+ */
+export async function confirmEmailChange(code) {
+    return fetchJSON("/api/auth/email-change/confirm", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+    });
+}
+
 /** POST /api/auth/logout: ends the session on the server, then forgets the token */
 export async function logoutUser() {
     try {
