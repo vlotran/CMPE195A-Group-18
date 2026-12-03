@@ -64,6 +64,17 @@ CREATE TABLE IF NOT EXISTS password_reset_codes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- NEW: change-email codes. The 6-digit code is emailed to the NEW address and
+-- only a hash of it is stored. One pending change per user.
+CREATE TABLE IF NOT EXISTS email_change_codes (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    new_email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,   -- wrong guesses so far
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 
 -- THRESHOLD CONFIGURATIONS
 -- Flexible threshold profiles that can represent:
@@ -328,4 +339,4 @@ INSERT OR IGNORE INTO settings (key, value, description) VALUES
 --   Both configurations remain in database for comparison
 -- 
 -- The active configuration (is_active = 1) determines alert thresholds
--- regardless of whether it's plant-based or system-based.
+-- regardless of whether it's plant-based or system-based

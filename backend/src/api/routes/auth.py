@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field, field_validator
 from backend.src.config.settings import settings
 from backend.src.services import auth
 from backend.src.services.account_emails import (
+    build_email_change_code_email,
+    build_email_changed_email,
     build_goodbye_email,
     build_password_changed_email,
     build_reset_code_email,
@@ -66,6 +68,33 @@ class RegisterRequest(BaseModel):
         v = v.strip().lower()
         if not _EMAIL_RE.match(v):
             raise ValueError("Enter a valid email address")
+        return v
+
+
+class EmailChangeRequest(BaseModel):
+    """Step 1 of changing the email: the new address + current password."""
+    new_email: str = Field(..., max_length=254)
+    password: str = Field(..., min_length=1)
+
+    @field_validator("new_email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("Enter a valid email address")
+        return v
+
+
+class EmailChangeConfirm(BaseModel):
+    """Step 2: the code that was emailed to the new address."""
+    code: str
+
+    @field_validator("code")
+    @classmethod
+    def six_digits(cls, v: str) -> str:
+        v = v.replace(" ", "").strip()
+        if not re.fullmatch(r"\d{6}", v):
+            raise ValueError("Enter the 6-digit code from the email")
         return v
 
 
@@ -270,6 +299,88 @@ async def confirm_password_reset(body: ResetConfirm, background: BackgroundTasks
     logger.info(f"User {user['id']} reset their password")
     background.add_task(send_email, user["email"], *build_password_changed_email(user["name"]))
     return {"status": "success", "message": "Password updated. Please sign in."}
+
+
+# CHANGE EMAIL: password first, then a 6-digit code sent to the new addres
+# The account keeps the old email until the code is confirmed
+
+def _mask_email(email: str) -> str:
+    """'thai.nguyenasds@gmail.com' -> '***********asds@gmail.com' (same as the frontend)."""
+    name, _, domain = email.rpartition("@")
+    keep = 4 if len(name) > 4 else (1 if len(name) > 1 else 0)
+    return "*" * (len(name) - keep) + name[len(name) - keep:] + "@" + domain
+
+
+@router.post("/email-change/request")
+async def request_email_change(
+    body: EmailChangeRequest,
+    background: BackgroundTasks,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Check the password and the new email, then email a code to the new address.
+    The user is signed in, so errors can be specific (unlike password reset).
+    """
+    record = await db_manager.get_user_by_email(user["email"])
+    if record is None or not auth.verify_password(body.password, record["password_hash"]):
+        # 403, not 401: the frontend treats any 401 as "logged out"
+        raise HTTPException(status_code=403, detail="Incorrect password")
+
+    if body.new_email == user["email"].lower():
+        raise HTTPException(status_code=400, detail="That's already your email.")
+    if await db_manager.get_user_by_email(body.new_email) is not None:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    await _require_mail_domain(body.new_email)
+
+    # At most one code a minute, so nobody can flood an inbox from this account
+    current = await db_manager.get_email_change_code(user["id"])
+    if current and current["age_seconds"] < auth.RESET_CODE_RESEND_SECONDS:
+        wait = int(auth.RESET_CODE_RESEND_SECONDS - current["age_seconds"]) + 1
+        raise HTTPException(status_code=429, detail=f"Please wait {wait}s before requesting another code.")
+
+    code = auth.new_reset_code()
+    await db_manager.save_email_change_code(
+        user["id"], body.new_email, auth.hash_password(code), auth.RESET_CODE_MINUTES
+    )
+    background.add_task(
+        send_email, body.new_email,
+        *build_email_change_code_email(user["name"], code, auth.RESET_CODE_MINUTES),
+    )
+    logger.info(f"Email change code sent for user {user['id']}")
+    return {"status": "sent", "resend_after_seconds": auth.RESET_CODE_RESEND_SECONDS}
+
+
+@router.post("/email-change/confirm", response_model=UserOut)
+async def confirm_email_change(
+    body: EmailChangeConfirm,
+    background: BackgroundTasks,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Check the code and switch the account to the new email. The user stays
+    signed in. A notice goes to the OLD address. 5 wrong codes cancel the change.
+    """
+    current = await db_manager.get_email_change_code(user["id"])
+    if current is None or not current["is_valid"] or current["attempts"] >= auth.RESET_CODE_MAX_ATTEMPTS:
+        if current is not None:
+            await db_manager.delete_email_change_code(user["id"])  # expired or used up
+        raise HTTPException(status_code=400, detail=_BAD_CODE)
+
+    if not auth.verify_password(body.code, current["code_hash"]):
+        await db_manager.add_email_change_attempt(user["id"])
+        raise HTTPException(status_code=400, detail=_BAD_CODE)
+
+    if not await db_manager.change_email(user["id"], current["new_email"]):
+        await db_manager.delete_email_change_code(user["id"])
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    old_email = user["email"]
+    logger.info(f"User {user['id']} changed their email")
+    background.add_task(
+        send_email, old_email,
+        *build_email_changed_email(user["name"], _mask_email(current["new_email"])),
+    )
+    return UserOut(id=user["id"], name=user["name"], email=current["new_email"])
 
 
 @router.post("/login", response_model=LoginResponse)

@@ -20,21 +20,22 @@
  *  - onAccountDeleted(): called after the account was deleted
  *  - onPasswordReset():  NEW, called after OK on "Password Updated"
  *                        (every session was signed out -> back to the landing page)
+ *  - onEmailChanged(user): NEW, called after OK on "Email Updated" with the
+ *                        updated user, so the page shows the new email
  */
 import React, { useState } from "react";
 import DeleteAccountDialog from "../components/DeleteAccountDialog.jsx";
 import ResetPasswordDialog from "../components/ResetPasswordDialog.jsx";
+import ChangeEmailDialog from "../components/ChangeEmailDialog.jsx";
 import "../styles/dashboardEnter.css";   
 import "../styles/settings.css";   // .btn-create
 import "../styles/navbar.css";     // .nav-logout
 import "../styles/account.css";
 
-function Account({ user, onAccountDeleted, onPasswordReset }) {
+function Account({ user, onAccountDeleted, onPasswordReset, onEmailChanged }) {
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [resetOpen, setResetOpen] = useState(false);   // NEW
-
-    // Placeholder: this button does nothing until the feature is built
-    const handleChangeEmail = () => {};    // TODO: change email
+    const [resetOpen, setResetOpen] = useState(false);
+    const [changeEmailOpen, setChangeEmailOpen] = useState(false);   // NEW
 
     return (
         <div className="account-page">
@@ -51,7 +52,7 @@ function Account({ user, onAccountDeleted, onPasswordReset }) {
                 <span className="account-label">Email</span>
                 <div className="account-value-group">
                     <span className="account-value">{user.email}</span>
-                    <button type="button" className="btn-create" onClick={handleChangeEmail}>
+                    <button type="button" className="btn-create" onClick={() => setChangeEmailOpen(true)}>
                         Change Email
                     </button>
                 </div>
@@ -67,7 +68,19 @@ function Account({ user, onAccountDeleted, onPasswordReset }) {
                 </button>
             </div>
 
-            {/* NEW: emails a code to the account's address right away */}
+            {/* password + code sent to the new address */}
+            {changeEmailOpen && (
+                <ChangeEmailDialog
+                    currentEmail={user.email}
+                    onClose={() => setChangeEmailOpen(false)}
+                    onDone={(updated) => {
+                        setChangeEmailOpen(false);
+                        onEmailChanged(updated);
+                    }}
+                />
+            )}
+
+            {/* emails a code to the account's address right away */}
             {resetOpen && (
                 <ResetPasswordDialog
                     email={user.email}

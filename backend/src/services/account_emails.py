@@ -69,3 +69,34 @@ def build_password_changed_email(name: str) -> tuple[str, str, str]:
                 "with \"Forgot password?\" on the sign-in page.")
     text = f"{heading}\n\nHi {name},\n\n{message}\n"
     return f"Your {APP_NAME} password was changed", text, _html(heading, "#5FAD56", name, message)
+
+
+def build_email_change_code_email(name: str, code: str, minutes: int) -> tuple[str, str, str]:
+    """Sent to the NEW address: proves the user can read it."""
+    heading = "CONFIRM YOUR NEW EMAIL"
+    message = (f"Use this code to make this address your {APP_NAME} email. "
+                f"It expires in {minutes} minutes.")
+    ignore = "If you didn't ask for this, you can ignore this email."
+    text = f"{heading}\n\nHi {name},\n\n{message}\n\n    {code}\n\n{ignore}\n"
+    html_body = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;color:#1f2933">'
+        f'<h2 style="margin:0 0 16px;color:#e8650a">{heading}</h2>'
+        f'<p style="margin:0 0 12px">Hi {html.escape(name)},</p>'
+        f'<p style="margin:0 0 16px">{html.escape(message)}</p>'
+        '<p style="margin:0 0 16px;padding:12px 0;font-size:32px;font-weight:bold;'
+        'letter-spacing:8px;text-align:center;background:#f3f4f6;border-radius:8px">'
+        f'{html.escape(code)}</p>'
+        f'<p style="margin:0;color:#6b7280;font-size:13px">{html.escape(ignore)}</p>'
+        '</div>'
+    )
+    return f"Your {APP_NAME} email confirmation code: {code}", text, html_body
+
+
+def build_email_changed_email(name: str, new_email_masked: str) -> tuple[str, str, str]:
+    """Sent to the OLD address after the change, so the owner notices a takeover."""
+    heading = "EMAIL CHANGED"
+    message = (f"The email for your {APP_NAME} account was changed to {new_email_masked}. "
+                "This address will no longer get alerts or password reset codes. "
+                "If this wasn't you, contact your system administrator right away.")
+    text = f"{heading}\n\nHi {name},\n\n{message}\n"
+    return f"Your {APP_NAME} email was changed", text, _html(heading, "#191970", name, message)

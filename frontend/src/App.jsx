@@ -94,6 +94,8 @@ function App() {
                     onAccountDeleted={() => setAccountDeleted(true)}
                     // NEW: password reset signs out every session -> landing page
                     onPasswordReset={() => setUser(null)}
+                    // NEW: show the new email everywhere (same user id, so nothing reloads)
+                    onEmailChanged={(updated) => setUser(updated)}
                 />
                 {/* Shown here (not in the Account page) so it stays put while the
                     dashboard behind it re-renders. Its backdrop blocks clicks on the
@@ -107,7 +109,7 @@ function App() {
  * The dashboard for a signed-in user.
  * this was the body of App; it now only mounts after login.
  */
-function AuthedApp({ user, onLogout, onAccountDeleted, onPasswordReset }) {
+function AuthedApp({ user, onLogout, onAccountDeleted, onPasswordReset, onEmailChanged }) {
     const {
         device, current, thresholds, charts,
         activeProfile, refreshProfile, 
@@ -148,6 +150,7 @@ function AuthedApp({ user, onLogout, onAccountDeleted, onPasswordReset }) {
                 user={user}
                 onAccountDeleted={onAccountDeleted}
                 onPasswordReset={onPasswordReset}
+                onEmailChanged={onEmailChanged}
             />
         </main>
     );
