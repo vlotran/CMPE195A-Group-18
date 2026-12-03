@@ -518,7 +518,7 @@ class DatabaseManager:
         """
         async with aiosqlite.connect(self.db_path) as db:
             for table in ("alerts", "threshold_configurations", "sessions",
-                            "password_reset_codes"):
+                            "password_reset_codes", "email_change_codes"):
                 await db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
             cursor = await db.execute("DELETE FROM users WHERE id = ?", (user_id,)) 
 
@@ -590,6 +590,67 @@ class DatabaseManager:
             await db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
             await db.execute("DELETE FROM password_reset_codes WHERE user_id = ?", (user_id,))
             await db.commit()
+
+    # EMAIL CHANGE CODES (NEW)
+
+    async def save_email_change_code(
+        self, user_id: int, new_email: str, code_hash: str, ttl_minutes: int
+    ) -> None:
+        """Store a pending email change, replacing any earlier one."""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT OR REPLACE INTO email_change_codes
+                    (user_id, new_email, code_hash, attempts, expires_at, created_at)
+                VALUES (?, ?, ?, 0, datetime('now', ?), datetime('now'))
+                """,
+                (user_id, new_email, code_hash, f"+{int(ttl_minutes * 60)} seconds"),
+            )
+            await db.commit()
+
+    async def get_email_change_code(self, user_id: int) -> Optional[Dict]:
+        """The pending change, or None. Adds is_valid and age_seconds (like reset codes)."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                """
+                SELECT new_email, code_hash, attempts,
+                       expires_at > datetime('now') AS is_valid,
+                       (julianday('now') - julianday(created_at)) * 86400 AS age_seconds
+                FROM email_change_codes WHERE user_id = ?
+                """,
+                (user_id,),
+            )
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+    async def add_email_change_attempt(self, user_id: int) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE email_change_codes SET attempts = attempts + 1 WHERE user_id = ?",
+                (user_id,),
+            )
+            await db.commit()
+
+    async def delete_email_change_code(self, user_id: int) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM email_change_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
+
+    async def change_email(self, user_id: int, new_email: str) -> bool:
+        """
+        Set the new email and use up the code, in one transaction.
+        Returns False if another account took that email in the meantime
+        (users.email is UNIQUE).
+        """
+        async with aiosqlite.connect(self.db_path) as db:
+            try:
+                await db.execute("UPDATE users SET email = ? WHERE id = ?", (new_email, user_id))
+            except aiosqlite.IntegrityError:
+                return False
+            await db.execute("DELETE FROM email_change_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
+            return True
 
     async def delete_session(self, token_hash: str) -> None:
         """Logout: the token stops working immediately."""
