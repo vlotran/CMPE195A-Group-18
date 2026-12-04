@@ -1,4 +1,4 @@
-# bench_api.py — burst test of dashboard API response time (criterion: p95 < 200 ms)
+# bench_api.py: burst test of dashboard API response time (criterion: p95 < 200 ms)
 # Sends N requests per endpoint with a few concurrent clients, then reports p50/p95/p99,
 # saves a CSV summary and a bar chart of p95 vs the 200 ms target.
 #
@@ -88,7 +88,7 @@ if summary:
     for i, v in enumerate(p95):
         plt.text(v + 2, i, f"{v:.0f} ms", va="center")
     plt.xlabel("p95 response time (ms)")
-    plt.title(f"Burst test — {args.requests} requests/endpoint, {args.concurrency} concurrent clients")
+    plt.title(f"Burst test  {args.requests} requests/endpoint, {args.concurrency} concurrent clients")
     plt.legend()
     plt.tight_layout()
     plt.savefig(chart_path, dpi=200)

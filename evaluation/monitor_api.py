@@ -1,4 +1,4 @@
-# monitor_api.py — records dashboard API response times during a period of "normal use"
+# monitor_api.py: records dashboard API response times during a period of "normal use"
 # Simulates N dashboard users polling every 5 s (like useDashboardData), logs every request
 # to CSV, then computes p50/p95/p99 per endpoint and saves a chart.
 #
@@ -24,7 +24,7 @@ ENDPOINTS = [
 TARGET_MS = 200  # evaluation criterion: p95 < 200 ms
 
 parser = argparse.ArgumentParser()
-parser.add_argument("base", help="backend URL, e.g. http://192.168.1.50:8000")
+parser.add_argument("base", help="backend URL")
 parser.add_argument("--minutes", type=float, default=30, help="how long to record")
 parser.add_argument("--users", type=int, default=3, help="simulated dashboard users ('normal load')")
 parser.add_argument("--interval", type=float, default=5, help="seconds between polls (dashboard uses 5)")
