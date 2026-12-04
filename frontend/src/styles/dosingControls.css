@@ -217,6 +217,23 @@
     color: #2ea043;
 }
 
+.dosing-match {
+    margin-top: 10px;
+    padding: 4px 12px 0;
+    border: 1px solid rgba(240, 173, 78, 0.55);
+    border-radius: 10px;
+    background: rgba(240, 173, 78, 0.08);
+}
+
+.dosing-match .dosing-note {
+    margin-top: 6px;
+    color: var(--text);
+}
+
+.dosing-match .dosing-manual-row {
+    border-bottom: none;
+}
+
 @media (max-width: 760px) {
     .dosing-columns {
         grid-template-columns: 1fr;
@@ -230,4 +247,62 @@
     .dose-source {
         display: none;
     }
+}
+
+/* "Dosing" title as a button: looks like the heading */
+.dosing-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;                       /* space between "Dosing" and the arrow+hint */
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.dosing-toggle:focus { outline: none; }
+.dosing-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+/* Arrow + "Click to ..." as one group (no pill) */
+.dosing-toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;                        /* arrow hugs the text */
+    color: rgba(var(--fg-rgb), 0.7);
+    transition: color 0.2s ease;
+}
+.dosing-toggle:hover .dosing-toggle-chip { color: var(--accent); }
+
+.dosing-caret { width: 12px; height: 12px; }
+.dosing-caret.open { transform: rotate(180deg); }
+
+.dosing-toggle-hint {
+    font-size: 0.8rem;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+/* Height animates from 0 to its natural size (grid 0fr -> 1fr) */
+.dosing-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.3s ease, opacity 0.2s ease;
+}
+.dosing-body.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+.dosing-body-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dosing-body, .dosing-caret { transition: none; }
 }

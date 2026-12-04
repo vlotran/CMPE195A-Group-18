@@ -4,6 +4,20 @@ import ConfirmDialog from "./ConfirmDialog.jsx";
 import { formatDateTime } from "../utils/time.js";
 import "../styles/actuatorControls.css";
 import "../styles/dosingControls.css";
+import "../styles/profileIndicator.css";          // .profile-indicator-caret
+import downArrowIcon from "../assets/icons/down-arrow.png";
+
+const OPEN_KEY = "hydrogarden_dosing_open";
+
+// Remembered open/closed state. localStorage can be blocked (private mode),
+// so fall back to open.
+function loadOpen() {
+    try {
+        return localStorage.getItem(OPEN_KEY) !== "false";
+    } catch {
+        return true;
+    }
+}
 
 /**
  * Dosing panel for the ESP32 dosing board (4 pumps).
@@ -15,6 +29,11 @@ import "../styles/dosingControls.css";
  *   [switch] Nutrients   target ...   | pH Up     [1.0] mL [Dose]
  *   status line                       | Base A+B  [2.0] mL [Dose]
  *   Recent doses
+ *
+ * Collapsible (NEW): click the "Dosing" title to hide or show the controls and
+ * recent doses. The status pill, Stop button, shutoff warning and "Dosing ..."
+ * line stay visible when collapsed, so a running dose can always be seen and
+ * stopped. The choice is remembered in this browser.
  *
  * The backend holds every rule and limit; this panel only shows them and
  * sends requests. It fetches its own data (like CameraWidget), so the demo
@@ -42,6 +61,27 @@ const PUMP_LABEL = {
     nutrient_a: "Base A",
     nutrient_b: "Base B",
 };
+
+// Statuses where the board actually pumped (all or part of) the dose
+const DELIVERED = new Set(["done", "stopped"]);
+
+/**
+ * Base A and Base B must go in equal amounts. Find the last pair that didn't
+ * finish (Base A pumped, Base B failed or ran short) and how much Base B is
+ * missing. Base A always goes first, so Base B is the only side that can be short.
+ * `recent` is newest first.
+ */
+function unmatchedBaseB(recent) {
+    const a = recent.find((d) => d.pump === "nutrient_a");
+    if (!a || !DELIVERED.has(a.status)) return null;
+    const delivered = (d) => (DELIVERED.has(d.status) ? (d.delivered_ml ?? d.requested_ml) : 0);
+    // every Base B dose since that Base A counts toward matching it
+    const matched = recent
+        .filter((d) => d.pump === "nutrient_b" && d.id > a.id)
+        .reduce((sum, d) => sum + delivered(d), 0);
+    const missing = Math.round((delivered(a) - matched) * 10) / 10;
+    return missing >= 0.1 ? missing : null;
+}
 
 function Switch({ checked, disabled, onChange, label }) {
     return (
@@ -106,6 +146,14 @@ function ManualRow({ row, pumps, disabled, onDose }) {
 function DosingControls() {
     const { state, error, busy, dose, stop, setAutomatic, reset } = useDosing();
     const [confirm, setConfirm] = useState(null);   // { title, message, label, run }
+    const [open, setOpen] = useState(loadOpen);    
+
+    const toggleOpen = () => {
+        setOpen((was) => {
+            try { localStorage.setItem(OPEN_KEY, String(!was)); } catch { /* not saved */ }
+            return !was;
+        });
+    };
 
     const available = Boolean(state?.available);
     const online = Boolean(state?.online);
@@ -116,6 +164,8 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
+    // hidden while a pair is still running (Base B follows Base A a minute later)
+    const missingB = dosing ? null : unmatchedBaseB(state?.recent ?? []);
 
     const pill = !available ? ["Turned off", "off"] : online ? ["Online", "online"] : ["Offline", "offline"];
 
@@ -141,7 +191,28 @@ function DosingControls() {
     return (
         <section className="actuator-panel dosing-panel" aria-label="Nutrient and pH dosing">
             <div className="actuator-panel-heading">
-                <h2>Dosing</h2>
+                {/* the title is the collapse button; arrow + hint sit right after it */}
+                <h2>
+                    <button
+                        type="button"
+                        className="dosing-toggle"
+                        onClick={toggleOpen}
+                        aria-expanded={open}
+                        aria-controls="dosing-body"
+                    >
+                        Dosing
+                        <span className="dosing-toggle-chip">
+                            <span
+                                className={`profile-indicator-caret dosing-caret ${open ? "open" : ""}`}
+                                style={{ "--icon": `url(${downArrowIcon})` }}
+                                aria-hidden="true"
+                            />
+                            <span className="dosing-toggle-hint">
+                                {open ? "Click to collapse" : "Click to expand"}
+                            </span>
+                        </span>
+                    </button>
+                </h2>
                 <div className="dosing-heading-right">
                     <span className={`dosing-pill ${pill[1]}`}>{pill[0]}</span>
                     <button
@@ -180,6 +251,10 @@ function DosingControls() {
                             {state.current.source === "auto" ? " (automatic)" : ""}...
                         </p>
                     )}
+
+                    {/* collapsible part. inert = hidden content can't be tabbed into */}
+                    <div id="dosing-body" className={`dosing-body ${open ? "open" : ""}`} inert={!open}>
+                    <div className="dosing-body-inner">
 
                     <div className="dosing-columns">
                         <div className="dosing-auto">
@@ -237,6 +312,21 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
+                            {missingB !== null && (
+                                <div className="dosing-match">
+                                    <p className="dosing-note">
+                                        The last Base B dose didn't complete ({missingB} mL short).
+                                        Dose it to match Base A, unless you saw pump 1 run.
+                                    </p>
+                                    <ManualRow
+                                        key={`nutrient_b-${missingB}`}
+                                        row={{ id: "nutrient_b", label: "Base B", defaultMl: missingB, pumps: ["nutrient_b"] }}
+                                        pumps={pumps}
+                                        disabled={controlsDisabled}
+                                        onDose={askDose}
+                                    />
+                                </div>
+                            )}
                             {!online && <p className="dosing-note">The dosing board is offline.</p>}
                         </div>
                     </div>
@@ -259,6 +349,8 @@ function DosingControls() {
                             </ul>
                         </div>
                     )}
+                    </div>
+                    </div>
                 </>
             )}
 
