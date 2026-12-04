@@ -86,7 +86,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=1000)
 # skip the MJPEG camera stream so frames aren't buffered or re-compressed
 app.add_middleware(
     GZipMiddleware,
