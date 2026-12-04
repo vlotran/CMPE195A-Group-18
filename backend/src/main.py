@@ -14,9 +14,10 @@ from backend.src.services.data_collector import data_collector
 from backend.src.utils.logger import logger
 
 # Import routes
-from backend.src.api.routes import camera, health, sensors, configurations, alerts, auth, actuators
+from backend.src.api.routes import camera, health, sensors, configurations, alerts, auth, actuators, dosing
 from backend.src.camera import camera_manager
 from backend.src.services.actuator_manager import actuator_manager
+from backend.src.services.dosing_manager import dosing_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -41,6 +42,12 @@ async def lifespan(app: FastAPI):
         logger.error(f"Actuator manager failed to start: {e}")
         raise
 
+    try:
+        await dosing_manager.start()
+    except Exception as e:
+        # The rest of the system keeps running without dosing
+        logger.error(f"Dosing failed to start: {e}")
+
     # Start background data collection
     try:
         await data_collector.start()
@@ -62,6 +69,7 @@ async def lifespan(app: FastAPI):
     # Stop background data collection
     await data_collector.stop()
     await actuator_manager.stop()
+    await dosing_manager.stop()
     camera_manager.stop()
 
     logger.info("Goodbye!")
@@ -102,6 +110,7 @@ app.include_router(alerts.router)
 app.include_router(auth.router)
 app.include_router(camera.router)
 app.include_router(actuators.router)
+app.include_router(dosing.router)
 
 
 @app.get("/")

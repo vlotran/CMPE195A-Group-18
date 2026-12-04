@@ -59,3 +59,5 @@ htmlcov/
 *.egg-info/
 dist/
 build/
+# ESP32 firmware Wi-Fi/MQTT passwords
+firmware/**/secrets.h

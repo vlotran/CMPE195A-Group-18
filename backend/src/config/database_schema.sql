@@ -215,6 +215,48 @@ CREATE TABLE IF NOT EXISTS actuator_state (
 
 INSERT OR IGNORE INTO actuator_state (id) VALUES (1);
 
+-- Nutrient / pH dosing (ESP32 board). One shared row, like actuator_state.
+-- shutoff is a latched fail-safe: it stays on, across restarts, until a user
+-- resets it from the dashboard.
+CREATE TABLE IF NOT EXISTS dosing_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    auto_ph BOOLEAN NOT NULL DEFAULT 0,
+    auto_nutrients BOOLEAN NOT NULL DEFAULT 0,
+    -- whose active profile sets the targets for automatic dosing
+    auto_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    shutoff BOOLEAN NOT NULL DEFAULT 0,
+    shutoff_reason TEXT,
+    shutoff_at DATETIME,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO dosing_state (id) VALUES (1);
+
+-- Every dose sent to the board and what happened to it
+CREATE TABLE IF NOT EXISTS dose_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dose_id TEXT NOT NULL UNIQUE,
+    pump TEXT NOT NULL,
+    requested_ml REAL NOT NULL,
+    delivered_ml REAL,
+    source TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    -- sent -> running -> done | stopped; or rejected / no_reply
+    status TEXT NOT NULL DEFAULT 'sent',
+    reason TEXT,
+    ph_before REAL,
+    tds_before REAL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    finished_at DATETIME,
+
+    CHECK(pump IN ('nutrient_a', 'nutrient_b', 'ph_down', 'ph_up')),
+    CHECK(source IN ('auto', 'manual')),
+    CHECK(status IN ('sent', 'running', 'done', 'stopped', 'rejected', 'no_reply'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_dose_log_created
+ON dose_log(created_at DESC);
+
 
 -- DEFAULT CONFIGURATIONS (templates)
 -- CHANGED (login): these rows have user_id NULL, so they are templates.

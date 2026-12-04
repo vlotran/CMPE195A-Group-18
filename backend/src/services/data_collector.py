@@ -16,6 +16,7 @@ from backend.src.utils.logger import logger
 from backend.src.services.alert_evaluator import AlertEvaluator, AlertState, METRIC_BOUNDS
 from backend.src.services.actuator_controller import observe_environment
 from backend.src.services.actuator_manager import actuator_manager
+from backend.src.services.dosing_manager import dosing_manager
 from backend.src.services.email_service import send_email
 
 
@@ -283,6 +284,7 @@ class DataCollector:
             await self._evaluate_alerts(readings) 
             await self._observe_actuator_control(readings)
             await actuator_manager.evaluate_automatic(readings)
+            await dosing_manager.evaluate(readings)
 
             if stored_count > 0:
                 logger.debug(

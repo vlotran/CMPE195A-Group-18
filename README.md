@@ -28,6 +28,8 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 
 - Shared actuator controls: manual fan, humidifier and grow-light controls; daily grow-light scheduling; optional automatic fan/humidifier control using the signed-in user's active profile and hysteresis
 
+- Nutrient and pH dosing: an ESP32 runs four peristaltic pumps (Base A, Base B, pH Down, pH Up) on the Pi's commands over MQTT; manual doses and optional automatic dosing to the active profile's pH and TDS ranges, with latched fail-safes ([firmware/dosing_esp32/README.md](firmware/dosing_esp32/README.md))
+
 - CI on every push (GitHub Actions): tests, lint and build on every push; every green commit on main is deployed to the Pi automatically, with a database backup and automatic rollback if the backend doesn't come back healthy
 
 **Incomplete:**
@@ -35,6 +37,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - The frontend runs locally and reaches the Pi through ngrok; it is not hosted at a public URL yet.
 - The pH sensor still uses simulated data on the Pi; BME280 and BME680 readings are live.
 - Automatic actuator control and physical relay outputs require Pi hardware and are disabled by default; mock mode cannot verify physical switching.
+- Dosing is off by default (`DOSING_ENABLED`) and needs Mosquitto on the Pi plus the ESP32 board; automatic dosing refuses to run on mock sensors.
 
 ## System Architecture
 ![ArchitectureDiagram](docs/system-architecture/ArchitectureDiagram.png)
@@ -50,7 +53,8 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - **Deployment:** a self-hosted GitHub runner on the Pi pulls each green commit on `main`, backs up the database, restarts the `hydroponic` systemd service and rolls back if the health check fails ([docs/CI_CD.md](docs/CI_CD.md)).
 - **Database:** SQLite (`data/hydroponic.db`) with tables for readings, users, sessions, profiles and alerts. Older databases are upgraded automatically on startup.
 - **Frontend:** React + Vite. It calls the backend through `VITE_API_BASE_URL: localhost:8000` during development, or the Pi's ngrok URL.
-- **Actuators:** authenticated dashboard controls switch the fan (GPIO16 / SSR CH1), humidifier (GPIO20 / mechanical IN2) and grow light (GPIO21 / mechanical IN1). GPIO12 / SSR CH2 is unused. Users can set a daily grow-light schedule. Optional automatic control switches the fan and humidifier using profile-range hysteresis; it requires real sensors and `ACTUATOR_HARDWARE_ENABLED=True`, which defaults to false. No water-pump control is implemented.
+- **Actuators:** authenticated dashboard controls switch the fan (GPIO16 / SSR CH1), humidifier (GPIO20 / mechanical IN2) and grow light (GPIO21 / mechanical IN1). GPIO12 / SSR CH2 is unused. Users can set a daily grow-light schedule. Optional automatic control switches the fan and humidifier using profile-range hysteresis; it requires real sensors and `ACTUATOR_HARDWARE_ENABLED=True`, which defaults to false.
+- **Dosing:** the backend's dosing manager decides doses and sends them to the ESP32 dosing board over MQTT (Mosquitto on the Pi). The board times each pump run and enforces its own per-dose, 24 h and one-pump-at-a-time limits. Every dose is logged in the `dose_log` table.
 - **Control behavior:** manual controls are user-operated. When automatic temperature/humidity control is explicitly enabled, sensor readings can switch the fan and humidifier on or off; it is not a variable-speed or PID controller.
 - **Deployment Pipeline**:
 ![DeploymentPipeline](docs/system-architecture/DeploymentPipeline.png)
@@ -109,6 +113,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - `ALLOWED_ORIGINS`: Frontend URLs allowed to call the API (comma-separated, or `*`) 
 - `ACTUATOR_HARDWARE_ENABLED`: Enables physical relay outputs; defaults to `False` and should only be enabled on the Pi after checking wiring and loads
 - `ACTUATOR_PROFILE_USER_ID`: Optional user ID for actuator observation logging; automatic control instead uses the signed-in user who enables it
+- `DOSING_ENABLED`, `MQTT_*`, `DOSING_*`: Dosing board link, automatic step sizes, mixing wait and 24 h limits (see `.env.example`)
 
 **Frontend** (`frontend/.env`):
 - `VITE_API_BASE_URL`: Backend URL: the local backend (for mock sensor data) or the Pi's ngrok URL (for live sensor data)
@@ -137,7 +142,7 @@ After changing `frontend/.env`, restart `npm run dev`.
 python -m pytest tests -v                       # backend, from the repo root
 cd frontend && npm run lint && npm run build    # frontend checks
 ```
-75 backend tests, no hardware needed:
+Backend tests, no hardware needed:
 
 - `tests/test_alert_evaluator.py`:  24 tests - Normal / Warning / Danger bands for every metric, hysteresis, recovery 
 - `tests/test_auth.py`: 15 tests -  Register, login, wrong password, logout, expired sessions; users can't see or change each other's profiles or alerts; per-user alerts 
@@ -147,6 +152,7 @@ cd frontend && npm run lint && npm run build    # frontend checks
    + profile-band hysteresis
    + sensor observation, API behavior
    + relay mapping, manual output and grow-light schedule tests (mock GPIO; no physical relays required)
+- `tests/test_dosing_controller.py`, `tests/test_dosing_manager.py`, `tests/test_dosing_api.py`: dosing rules and every fail-safe (impossible readings, wrong-way pH, doses with no effect, overshoot, 24 h limits), manual dose limits and the API, with a fake ESP32 board
 
 GitHub Actions runs all of these on every push and pull request (`.github/workflows/ci.yml`). 
 A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.yml`). Details: [docs/CI_CD.md](docs/CI_CD.md).
@@ -189,7 +195,7 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 ## What's Next
 - Deploy and host the frontend at a public URL
 - Connect and calibrate the pH sensor so water pH readings are live on the Pi
-- Add peristaltic dosing pumps for pH adjustment and nutrient dosing, plus a water-level sensor; add EC thresholds and alerts
+- Run dosing through a full growing cycle and add a water-level sensor
 - Consider push notifications for Warning and Danger alerts
 - Add email integration and password reset
 - Refine the dashboard typography and resolve the remaining font asset warnings
