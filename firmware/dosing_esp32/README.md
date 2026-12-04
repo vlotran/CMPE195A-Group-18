@@ -8,8 +8,8 @@ Runs the four peristaltic pumps. The Pi backend decides when and how much to dos
 |---|---|---|---|
 | GPIO25 | IN1 | 1 | Base B (1-4-2), concentrate |
 | GPIO26 | IN2 | 2 | Base A (4-0-1), concentrate |
-| GPIO32 | IN3 | 3 | pH Down (acid), diluted 1:10 |
-| GPIO33 | IN4 | 4 | pH Up (base), diluted 1:10 |
+| GPIO32 | IN3 | 3 | pH Up (base), diluted 1:10 |
+| GPIO33 | IN4 | 4 | pH Down (acid), diluted 1:10 |
 | GND | GND (signal side) | | |
 
 - The MOSFET inputs are active-HIGH (HIGH = pump on). The sketch sets every pin LOW before anything else at boot.
@@ -47,7 +47,7 @@ Prime into a cup, never the reservoir: priming doesn't count toward the daily li
 | Largest single dose (all changes over USB serial only) | nutrients 10 mL, pH 5 mL | `{"cmd":"config","max_dose_ml":{"ph_up":4}}` (max 20) |
 | Total per pump, rolling 24 h | nutrients 60 mL, pH 30 mL | `{"cmd":"config","daily_max_ml":{"nutrient_a":40}}` (max 200) |
 | Gap between doses | 30 s | `{"cmd":"config","min_gap_s":60}` (10-3600) |
-| Flow | measured values above | `{"cmd":"config","flow":{"ph_down":0.85}}` |
+| Flow | measured values above | `{"cmd":"config","flow":{"ph_up":0.85}}` |
 
 - Settings, the 24 h totals and the shutoff are saved in flash. After a reboot the 24 h window starts again but keeps the totals already used, so a reboot can only make the limit stricter.
 - **Shutoff:** `{"cmd":"enable","on":false,"reason":"..."}` stops any pump and refuses every dose until `{"cmd":"enable","on":true}`. The Pi sends this when one of its fail-safes trips, and the dashboard's **Reset** button turns it back on.
