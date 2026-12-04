@@ -217,6 +217,23 @@
     color: #2ea043;
 }
 
+.dosing-match {
+    margin-top: 10px;
+    padding: 4px 12px 0;
+    border: 1px solid rgba(240, 173, 78, 0.55);
+    border-radius: 10px;
+    background: rgba(240, 173, 78, 0.08);
+}
+
+.dosing-match .dosing-note {
+    margin-top: 6px;
+    color: var(--text);
+}
+
+.dosing-match .dosing-manual-row {
+    border-bottom: none;
+}
+
 @media (max-width: 760px) {
     .dosing-columns {
         grid-template-columns: 1fr;
