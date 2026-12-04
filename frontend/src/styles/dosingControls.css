@@ -253,6 +253,8 @@
     }
 }
 
+/* NEW: collapsible Dosing panel */
+
 /* "Dosing" title as a button: looks like the heading */
 .dosing-toggle {
     display: inline-flex;
@@ -272,15 +274,15 @@
     border-radius: 4px;
 }
 
-/* Arrow + "Click to ..." as one group (no pill) */
-.dosing-toggle-chip {
+/* Arrow + "Click to ..." as one group (no pill); orange together on hover */
+.dosing-toggle-group {
     display: inline-flex;
     align-items: center;
-    gap: 5px;                        /* arrow hugs the text */
+    gap: 5px;
     color: rgba(var(--fg-rgb), 0.7);
     transition: color 0.2s ease;
 }
-.dosing-toggle:hover .dosing-toggle-chip { color: var(--accent); }
+.dosing-toggle:hover .dosing-toggle-group { color: var(--accent); }
 
 .dosing-caret { width: 12px; height: 12px; }
 .dosing-caret.open { transform: rotate(180deg); }
@@ -290,6 +292,23 @@
     font-weight: 400;
     white-space: nowrap;
 }
+
+/* Shown only while collapsed and Base B is short (same amber as .dosing-match) */
+.dosing-attention {
+    display: block;
+    width: 100%;
+    margin: 4px 0 0;
+    padding: 8px 12px;
+    border: 1px solid rgba(240, 173, 78, 0.55);
+    border-radius: 10px;
+    background: rgba(240, 173, 78, 0.08);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+}
+.dosing-attention:hover { background: rgba(240, 173, 78, 0.16); }
 
 /* Height animates from 0 to its natural size (grid 0fr -> 1fr) */
 .dosing-body {

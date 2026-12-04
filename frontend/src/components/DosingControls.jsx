@@ -33,7 +33,9 @@ function loadOpen() {
  * Collapsible (NEW): click the "Dosing" title to hide or show the controls and
  * recent doses. The status pill, Stop button, shutoff warning and "Dosing ..."
  * line stay visible when collapsed, so a running dose can always be seen and
- * stopped. The choice is remembered in this browser.
+ * stopped. If Base B is short (the box that may pause automatic nutrients), a
+ * notice also stays visible and opens the panel. The choice is remembered in
+ * this browser.
  *
  * The backend holds every rule and limit; this panel only shows them and
  * sends requests. It fetches its own data (like CameraWidget), so the demo
@@ -61,27 +63,6 @@ const PUMP_LABEL = {
     nutrient_a: "Base A",
     nutrient_b: "Base B",
 };
-
-// Statuses where the board actually pumped (all or part of) the dose
-const DELIVERED = new Set(["done", "stopped"]);
-
-/**
- * Base A and Base B must go in equal amounts. Find the last pair that didn't
- * finish (Base A pumped, Base B failed or ran short) and how much Base B is
- * missing. Base A always goes first, so Base B is the only side that can be short.
- * `recent` is newest first.
- */
-function unmatchedBaseB(recent) {
-    const a = recent.find((d) => d.pump === "nutrient_a");
-    if (!a || !DELIVERED.has(a.status)) return null;
-    const delivered = (d) => (DELIVERED.has(d.status) ? (d.delivered_ml ?? d.requested_ml) : 0);
-    // every Base B dose since that Base A counts toward matching it
-    const matched = recent
-        .filter((d) => d.pump === "nutrient_b" && d.id > a.id)
-        .reduce((sum, d) => sum + delivered(d), 0);
-    const missing = Math.round((delivered(a) - matched) * 10) / 10;
-    return missing >= 0.1 ? missing : null;
-}
 
 function Switch({ checked, disabled, onChange, label }) {
     return (
@@ -146,7 +127,7 @@ function ManualRow({ row, pumps, disabled, onDose }) {
 function DosingControls() {
     const { state, error, busy, dose, stop, setAutomatic, reset, baseBAdded } = useDosing();
     const [confirm, setConfirm] = useState(null);   // { title, message, label, run }
-    const [open, setOpen] = useState(loadOpen);    
+    const [open, setOpen] = useState(loadOpen);     // NEW: collapsed or expanded
 
     const toggleOpen = () => {
         setOpen((was) => {
@@ -191,7 +172,7 @@ function DosingControls() {
     return (
         <section className="actuator-panel dosing-panel" aria-label="Nutrient and pH dosing">
             <div className="actuator-panel-heading">
-                {/* the title is the collapse button; arrow + hint sit right after it */}
+                {/* the title is the collapse button; the arrow flips when open */}
                 <h2>
                     <button
                         type="button"
@@ -199,9 +180,11 @@ function DosingControls() {
                         onClick={toggleOpen}
                         aria-expanded={open}
                         aria-controls="dosing-body"
+                        title={open ? "Hide dosing controls" : "Show dosing controls"}
                     >
                         Dosing
-                        <span className="dosing-toggle-chip">
+                        {/* arrow + hint grouped together (no pill) */}
+                        <span className="dosing-toggle-group">
                             <span
                                 className={`profile-indicator-caret dosing-caret ${open ? "open" : ""}`}
                                 style={{ "--icon": `url(${downArrowIcon})` }}
@@ -252,7 +235,15 @@ function DosingControls() {
                         </p>
                     )}
 
-                    {/* collapsible part. inert = hidden content can't be tabbed into */}
+                    {/* Base B box is inside the collapsed part, but it can pause
+                        automatic nutrients until answered, so say so here */}
+                    {!open && shortB && (
+                        <button type="button" className="dosing-attention" onClick={toggleOpen}>
+                            Base B needs attention. Open Dosing to review.
+                        </button>
+                    )}
+
+                    {/* NEW: collapsible part. inert = hidden content can't be tabbed into */}
                     <div id="dosing-body" className={`dosing-body ${open ? "open" : ""}`} inert={!open}>
                     <div className="dosing-body-inner">
 
@@ -312,21 +303,6 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
-<<<<<<< HEAD
-                            {missingB !== null && (
-                                <div className="dosing-match">
-                                    <p className="dosing-note">
-                                        The last Base B dose didn't complete ({missingB} mL short).
-                                        Dose it to match Base A, unless you saw pump 1 run.
-                                    </p>
-                                    <ManualRow
-                                        key={`nutrient_b-${missingB}`}
-                                        row={{ id: "nutrient_b", label: "Base B", defaultMl: missingB, pumps: ["nutrient_b"] }}
-                                        pumps={pumps}
-                                        disabled={controlsDisabled}
-                                        onDose={askDose}
-                                    />
-=======
                             {shortB && (
                                 <div className="dosing-match" role="status">
                                     {shortB.certain ? (
@@ -365,7 +341,6 @@ function DosingControls() {
                                             Add {shortB.ml} mL Base B now
                                         </button>
                                     </div>
->>>>>>> f6113f35ead54965afad96c72991bb99cbff6fff
                                 </div>
                             )}
                             {!online && <p className="dosing-note">The dosing board is offline.</p>}

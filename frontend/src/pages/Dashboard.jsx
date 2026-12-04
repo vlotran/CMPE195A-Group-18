@@ -8,6 +8,10 @@
  *
  * Grouped into titled sections (components/DashboardSection.jsx):
  *   Camera & Controls, Nutrient & pH Dosing, Sensors (air row, then water row), Last 24 Hours
+ *
+ * The active profile (ProfileIndicator) sits at the top of Sensors, because its
+ * ranges decide each card's Normal / Warning / Danger status. Alerts stays in
+ * the toolbar at the top of the page.
  */
 
 import React from "react";
@@ -55,11 +59,12 @@ function Dashboard({
     //"dashboard-enter" = fade-in / slide-up entrance (styles/dashboardEnter.css)
     return (
         <main className="dashboard dashboard-enter">
-            {/* toolbar row: active profile on the left, alert history on the right */}
-            <div className="dashboard-toolbar">
-                <ProfileIndicator profile={profile} onManage={onManageProfiles} />
-                {onOpenAlerts && <AlertsButton count={alertCount} onClick={onOpenAlerts} />}
-            </div>
+            {/* toolbar row: alert history on the right (the demo app has none) */}
+            {onOpenAlerts && (
+                <div className="dashboard-toolbar">
+                    <AlertsButton count={alertCount} onClick={onOpenAlerts} />
+                </div>
+            )}
 
             <DashboardSection title="Camera & Controls" className="dashboard-section--controls">
                 <div className="camera-actuator-layout">
@@ -83,6 +88,9 @@ function Dashboard({
 
             {/* Sensor cards: air on the first row, water chemistry on the second */}
             <DashboardSection title="Sensors" className="dashboard-section--sensors">
+                {/* MOVED here from the toolbar: the profile sets these cards' ranges */}
+                <ProfileIndicator profile={profile} onManage={onManageProfiles} />
+
                 <div className="card-grid">
                     <SensorCard
                         title="Air Temperature"

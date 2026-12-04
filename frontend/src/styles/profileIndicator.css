@@ -9,10 +9,10 @@
 
 .profile-indicator-btn {
     display: flex; align-items: center; gap: 8px;
-    padding: 10px 18px;                    
+    padding: 10px 18px;                      
     border: 1px solid var(--accent);
-    background: var(--accent);               
-    color: var(--on-accent);                  
+    background: var(--accent);              
+    color: var(--on-accent);            
     font-size: 0.9rem; font-weight: 700;
     border-radius: 10px;
     cursor: pointer; transition: all 0.2s ease;
@@ -20,8 +20,7 @@
 .profile-indicator-btn:hover,
 .profile-indicator-btn:active {
     filter: brightness(1.08);
-    box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.5);
-    border-color: var(--accent);
+    border-color: var(--accent);   /* index.css would turn it blue on hover */
 }
 /* index.css rings every focused button; keep it for keyboard users only */
 .profile-indicator-btn:focus { outline: none; }
@@ -125,3 +124,14 @@
     .profile-indicator-grid { grid-template-columns: repeat(2, 1fr); }
     .profile-indicator-item { padding: 4px 6px; }
 }
+/* Above the sensor cards (Dashboard > Sensors): long profile names shorten
+   with "..." instead of pushing past the screen edge on phones */
+.dashboard-section--sensors .profile-indicator { margin-bottom: 18px; }
+.dashboard-section--sensors .profile-indicator-btn { max-width: 100%; min-width: 0; }
+.dashboard-section--sensors .profile-indicator-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dashboard-section--sensors .profile-indicator-label { white-space: nowrap; }
