@@ -157,9 +157,9 @@ function LandingPage({ onLogin }) {
                         CMPE-195B GROUP 18
                     </p>
                     <h1>
-                        Smart Hydroponic.
+                        Smart Hydroponic
                         <br />
-                        <span>Garden System.</span>
+                        <span>Garden System</span>
                     </h1>
 
                     <p className="landing-description">
