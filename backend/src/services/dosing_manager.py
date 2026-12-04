@@ -36,7 +36,7 @@ from backend.src.storage import db_manager
 from backend.src.utils.logger import logger
 
 # Fallbacks until the board reports its own settings (firmware defaults)
-DEFAULT_FLOW = {"nutrient_b": 0.70, "nutrient_a": 0.70, "ph_down": 0.85, "ph_up": 0.70}
+DEFAULT_FLOW = {"nutrient_b": 0.70, "nutrient_a": 0.70, "ph_down": 0.70, "ph_up": 0.85}
 DEFAULT_MAX_DOSE = {"nutrient_b": 10.0, "nutrient_a": 10.0, "ph_down": 5.0, "ph_up": 5.0}
 DEFAULT_DAILY_MAX = {"nutrient_b": 60.0, "nutrient_a": 60.0, "ph_down": 30.0, "ph_up": 30.0}
 
