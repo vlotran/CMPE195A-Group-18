@@ -20,6 +20,7 @@ ENDPOINTS = [
     "/api/configurations/active",                                   # needs login
     "/api/sensors/historical?sensor_type=bme280&hours=24&limit=3000",
     "/api/alerts/?limit=50&unread_only=true",                       # needs login
+    "/api/dosing/",                                                 # needs login; Controls tab polls every 3 s
 ]
 TARGET_MS = 200  # evaluation criterion: p95 < 200 ms
 
