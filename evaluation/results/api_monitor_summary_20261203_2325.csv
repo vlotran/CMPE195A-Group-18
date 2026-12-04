@@ -1,0 +1,8 @@
+endpoint,samples,errors,p50_ms,p95_ms,p99_ms,max_ms,result
+/api/status,303,11,137.6,3397.8,4028.4,4918.3,FAIL
+/api/sensors/latest,309,5,85.5,1650.6,3432.9,4706.1,FAIL
+/api/configurations/active,310,4,109.5,941.1,3048.5,4447.4,FAIL
+/api/sensors/historical?sensor_type=bme280&hours=24&limit=3000,308,6,821.2,1465.0,2276.1,3584.2,FAIL
+/api/alerts/?limit=50&unread_only=true,311,3,205.3,888.9,2398.1,4298.8,FAIL
+/api/dosing/,309,5,96.8,949.0,1330.8,3622.7,FAIL
+/api/actuators/,309,5,80.7,994.4,1506.2,8352.2,FAIL
