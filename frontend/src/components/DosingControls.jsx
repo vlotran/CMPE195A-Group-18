@@ -43,6 +43,27 @@ const PUMP_LABEL = {
     nutrient_b: "Base B",
 };
 
+// Statuses where the board actually pumped (all or part of) the dose
+const DELIVERED = new Set(["done", "stopped"]);
+
+/**
+ * Base A and Base B must go in equal amounts. Find the last pair that didn't
+ * finish (Base A pumped, Base B failed or ran short) and how much Base B is
+ * missing. Base A always goes first, so Base B is the only side that can be short.
+ * `recent` is newest first.
+ */
+function unmatchedBaseB(recent) {
+    const a = recent.find((d) => d.pump === "nutrient_a");
+    if (!a || !DELIVERED.has(a.status)) return null;
+    const delivered = (d) => (DELIVERED.has(d.status) ? (d.delivered_ml ?? d.requested_ml) : 0);
+    // every Base B dose since that Base A counts toward matching it
+    const matched = recent
+        .filter((d) => d.pump === "nutrient_b" && d.id > a.id)
+        .reduce((sum, d) => sum + delivered(d), 0);
+    const missing = Math.round((delivered(a) - matched) * 10) / 10;
+    return missing >= 0.1 ? missing : null;
+}
+
 function Switch({ checked, disabled, onChange, label }) {
     return (
         <button
@@ -116,6 +137,8 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
+    // hidden while a pair is still running (Base B follows Base A a minute later)
+    const missingB = dosing ? null : unmatchedBaseB(state?.recent ?? []);
 
     const pill = !available ? ["Turned off", "off"] : online ? ["Online", "online"] : ["Offline", "offline"];
 
@@ -237,6 +260,21 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
+                            {missingB !== null && (
+                                <div className="dosing-match">
+                                    <p className="dosing-note">
+                                        The last Base B dose didn't complete ({missingB} mL short).
+                                        Dose it to match Base A, unless you saw pump 1 run.
+                                    </p>
+                                    <ManualRow
+                                        key={`nutrient_b-${missingB}`}
+                                        row={{ id: "nutrient_b", label: "Base B", defaultMl: missingB, pumps: ["nutrient_b"] }}
+                                        pumps={pumps}
+                                        disabled={controlsDisabled}
+                                        onDose={askDose}
+                                    />
+                                </div>
+                            )}
                             {!online && <p className="dosing-note">The dosing board is offline.</p>}
                         </div>
                     </div>
