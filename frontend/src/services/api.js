@@ -278,6 +278,11 @@ export async function setAutomaticDosing({ ph, nutrients }) {
     });
 }
 
+/** The user checked that Base B went in although the board never confirmed it */
+export async function confirmBaseBAdded() {
+    return fetchJSON("/api/dosing/base-b-added", { method: "POST" });
+}
+
 export async function resetDosingShutoff() {
     return fetchJSON("/api/dosing/reset", { method: "POST" });
 }

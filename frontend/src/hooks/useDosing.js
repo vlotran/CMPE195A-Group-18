@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+    confirmBaseBAdded,
     fetchDosingState,
     resetDosingShutoff,
     setAutomaticDosing,
@@ -49,6 +50,7 @@ export default function useDosing() {
         [runAction],
     );
     const reset = useCallback(() => runAction(resetDosingShutoff), [runAction]);
+    const baseBAdded = useCallback(() => runAction(confirmBaseBAdded), [runAction]);
 
-    return { state, error, busy, dose, stop, setAutomatic, reset };
+    return { state, error, busy, dose, stop, setAutomatic, reset, baseBAdded };
 }
