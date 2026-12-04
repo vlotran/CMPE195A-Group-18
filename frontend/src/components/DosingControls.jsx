@@ -144,7 +144,7 @@ function ManualRow({ row, pumps, disabled, onDose }) {
 }
 
 function DosingControls() {
-    const { state, error, busy, dose, stop, setAutomatic, reset } = useDosing();
+    const { state, error, busy, dose, stop, setAutomatic, reset, baseBAdded } = useDosing();
     const [confirm, setConfirm] = useState(null);   // { title, message, label, run }
     const [open, setOpen] = useState(loadOpen);    
 
@@ -164,8 +164,8 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
-    // hidden while a pair is still running (Base B follows Base A a minute later)
-    const missingB = dosing ? null : unmatchedBaseB(state?.recent ?? []);
+    // Base B missing from the last pair (backend sends null while a pair is running)
+    const shortB = state?.base_b_shortfall ?? null;
 
     const pill = !available ? ["Turned off", "off"] : online ? ["Online", "online"] : ["Offline", "offline"];
 
@@ -312,6 +312,7 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
+<<<<<<< HEAD
                             {missingB !== null && (
                                 <div className="dosing-match">
                                     <p className="dosing-note">
@@ -325,6 +326,46 @@ function DosingControls() {
                                         disabled={controlsDisabled}
                                         onDose={askDose}
                                     />
+=======
+                            {shortB && (
+                                <div className="dosing-match" role="status">
+                                    {shortB.certain ? (
+                                        <p className="dosing-note">
+                                            Base B came up {shortB.ml} mL short after the last Base A.
+                                            {auto.nutrients
+                                                ? " Automatic dosing will add it at its next check."
+                                                : " Add it so the two stay equal."}
+                                        </p>
+                                    ) : (
+                                        <p className="dosing-note">
+                                            Base B may not have been added after the last Base A ({shortB.ml} mL).
+                                            Did the Base B bottle go down?
+                                            {auto.nutrients && " Automatic nutrients are paused until you choose."}
+                                        </p>
+                                    )}
+                                    <div className="dosing-match-actions">
+                                        {!shortB.certain && (
+                                            <button
+                                                type="button"
+                                                className="dosing-button"
+                                                disabled={busy || dosing}
+                                                onClick={baseBAdded}
+                                            >
+                                                Base B was added
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="dosing-button"
+                                            disabled={controlsDisabled}
+                                            onClick={() => askDose(
+                                                { id: "nutrient_b", label: "Base B" }, shortB.ml,
+                                            )}
+                                        >
+                                            Add {shortB.ml} mL Base B now
+                                        </button>
+                                    </div>
+>>>>>>> f6113f35ead54965afad96c72991bb99cbff6fff
                                 </div>
                             )}
                             {!online && <p className="dosing-note">The dosing board is offline.</p>}

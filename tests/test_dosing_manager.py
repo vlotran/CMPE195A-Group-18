@@ -17,6 +17,7 @@ from backend.src.storage import db_manager
 
 class FakeLink:
     def __init__(self, reject=None):
+        self.reject_pumps = set()     # reject only these pumps
         self.online = True
         self.status = {"enabled": True, "pumps": {}}
         self.sent = []
@@ -34,8 +35,9 @@ class FakeLink:
         if command["cmd"] == "dose":
             loop = asyncio.get_running_loop()
             base = {"id": command["id"], "pump": command["pump"]}
-            if self.reject:
-                loop.call_soon(self._on_event, {**base, "event": "rejected", "reason": self.reject})
+            if self.reject or command["pump"] in self.reject_pumps:
+                loop.call_soon(self._on_event, {**base, "event": "rejected",
+                                                "reason": self.reject or "test"})
             else:
                 loop.call_soon(self._on_event, {**base, "event": "started", "ml": command["ml"]})
                 loop.call_soon(self._on_event, {**base, "event": "dosed", "ml": command["ml"]})
@@ -251,3 +253,71 @@ async def test_state_reports_pumps_targets_and_history(setup):
     assert state["pumps"][0]["daily_ml"] == 1.0
     assert state["targets"]["ph_min"] == profile["ph_min"]
     assert state["recent"][0]["pump"] == "ph_down"
+
+
+async def log_pair(a_status="done", b_status="no_reply", ml=2.0):
+    """Write a manual Base A / Base B pair to the dose log as if it had happened."""
+    for pump, status in (("nutrient_a", a_status), ("nutrient_b", b_status)):
+        dose_id = f"{pump}-{status}"
+        await db_manager.log_dose({"dose_id": dose_id, "pump": pump,
+                                   "requested_ml": ml, "source": "manual"})
+        await db_manager.update_dose(dose_id, status, ml if status == "done" else None)
+
+
+@pytest.mark.asyncio
+async def test_base_b_rejected_by_the_board_is_topped_up_automatically(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    link.reject_pumps = {"nutrient_b"}
+    await manager.manual_dose("nutrients", 2, user_id)
+    await settle(manager)
+    assert (await manager.get_state(user_id))["base_b_shortfall"]["certain"] is True
+
+    link.reject_pumps = set()
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses()[-1] == ("nutrient_b", 2)
+    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+
+
+@pytest.mark.asyncio
+async def test_unknown_base_b_pauses_nutrients_but_not_ph(setup):
+    manager, link, user_id, profile = setup
+    await log_pair(b_status="no_reply")
+    await manager.set_automatic(ph=True, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(profile["ph_max"] + 0.5, profile["tds_min"] - 100))
+    await settle(manager)
+
+    assert link.doses() == [("ph_down", settings.dosing_ph_step_ml)]   # no nutrients
+    alerts = await db_manager.get_alerts(user_id)
+    assert any("Base B may not have been added" in a["message"] for a in alerts)
+    shortfall = (await manager.get_state(user_id))["base_b_shortfall"]
+    assert shortfall == {"ml": 2.0, "certain": False, "dose_ids": ["nutrient_b-no_reply"]}
+
+
+@pytest.mark.asyncio
+async def test_confirming_base_b_resumes_nutrients(setup):
+    manager, link, user_id, profile = setup
+    ph, _tds = in_range(profile)
+    await log_pair(b_status="no_reply")
+    await manager.confirm_base_b_added()
+
+    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    totals = await db_manager.get_daily_dose_totals()
+    assert totals["nutrient_b"] == 2.0
+
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+    await manager.evaluate(water(ph, profile["tds_min"] - 100))
+    await settle(manager)
+    step = settings.dosing_nutrient_step_ml
+    assert link.doses() == [("nutrient_a", step), ("nutrient_b", step)]
+
+
+@pytest.mark.asyncio
+async def test_confirm_needs_an_unconfirmed_base_b(setup):
+    manager, _link, _user_id, _profile = setup
+    with pytest.raises(RuntimeError):
+        await manager.confirm_base_b_added()
