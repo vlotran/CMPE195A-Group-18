@@ -141,6 +141,100 @@ class DatabaseManager:
             )
             await db.commit()
 
+    # DOSING (shared ESP32 dosing board)
+
+    async def get_dosing_state(self) -> Dict[str, Any]:
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute("SELECT * FROM dosing_state WHERE id = 1")
+            row = await cursor.fetchone()
+            if row is None:
+                raise RuntimeError("Dosing state row is missing from the database")
+            state = dict(row)
+            for key in ("auto_ph", "auto_nutrients", "shutoff"):
+                state[key] = bool(state[key])
+            return state
+
+    async def update_dosing_state(self, updates: Dict[str, Any]) -> None:
+        allowed = {
+            "auto_ph", "auto_nutrients", "auto_user_id",
+            "shutoff", "shutoff_reason", "shutoff_at",
+        }
+        if not updates or not updates.keys() <= allowed:
+            raise ValueError("Invalid or empty dosing-state update")
+        fields = ", ".join(f"{field} = ?" for field in updates)
+        values = [int(v) if isinstance(v, bool) else v for v in updates.values()]
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                f"UPDATE dosing_state SET {fields}, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = 1",
+                values,
+            )
+            await db.commit()
+
+    async def log_dose(self, dose: Dict[str, Any]) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO dose_log
+                (dose_id, pump, requested_ml, source, user_id, status, reason,
+                    ph_before, tds_before)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    dose["dose_id"], dose["pump"], dose["requested_ml"],
+                    dose["source"], dose.get("user_id"), dose.get("status", "sent"),
+                    dose.get("reason"), dose.get("ph_before"), dose.get("tds_before"),
+                ),
+            )
+            await db.commit()
+
+    async def update_dose(
+        self, dose_id: str, status: str,
+        delivered_ml: Optional[float] = None, reason: Optional[str] = None,
+    ) -> None:
+        finished = status in {"done", "stopped", "rejected", "no_reply"}
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                UPDATE dose_log
+                SET status = ?,
+                    delivered_ml = COALESCE(?, delivered_ml),
+                    reason = COALESCE(?, reason),
+                    finished_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE finished_at END
+                WHERE dose_id = ?
+                """,
+                (status, delivered_ml, reason, int(finished), dose_id),
+            )
+            await db.commit()
+
+    async def get_recent_doses(self, limit: int = 8) -> List[Dict]:
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                "SELECT * FROM dose_log ORDER BY id DESC LIMIT ?", (limit,)
+            )
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def get_daily_dose_totals(self, source: Optional[str] = None) -> Dict[str, float]:
+        """mL per pump over the last 24 h. Unfinished doses count at their requested size."""
+        query = """
+            SELECT pump,
+                   SUM(CASE WHEN status IN ('sent', 'running') THEN requested_ml
+                            ELSE COALESCE(delivered_ml, 0) END)
+            FROM dose_log
+            WHERE created_at >= datetime('now', '-1 day')
+              AND status IN ('sent', 'running', 'done', 'stopped')
+        """
+        params: list = []
+        if source is not None:
+            query += " AND source = ?"
+            params.append(source)
+        query += " GROUP BY pump"
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(query, params)
+            return {pump: round(total or 0.0, 2) for pump, total in await cursor.fetchall()}
+
     async def _lacks_column(self, db, table: str, column: str) -> bool:
         """True when the table exists but doesn't have the column yet."""
         cursor = await db.execute(f"PRAGMA table_info({table})")

@@ -254,6 +254,34 @@ export async function setAutomaticControl(enabled) {
     });
 }
 
+// DOSING (shared ESP32 dosing board). Backend: backend/src/api/routes/dosing.py
+export async function fetchDosingState() {
+    return fetchJSON("/api/dosing/");
+}
+
+/** pump: "ph_down" | "ph_up" | "nutrient_a" | "nutrient_b" | "nutrients" (A then B) */
+export async function startDose(pump, ml) {
+    return fetchJSON("/api/dosing/dose", {
+        method: "POST",
+        body: JSON.stringify({ pump, ml }),
+    });
+}
+
+export async function stopDosing() {
+    return fetchJSON("/api/dosing/stop", { method: "POST" });
+}
+
+export async function setAutomaticDosing({ ph, nutrients }) {
+    return fetchJSON("/api/dosing/automatic", {
+        method: "PUT",
+        body: JSON.stringify({ ph, nutrients }),
+    });
+}
+
+export async function resetDosingShutoff() {
+    return fetchJSON("/api/dosing/reset", { method: "POST" });
+}
+
 // CAMERA
 export async function fetchCameraStatus() {
     return fetchJSON("/api/camera/status");

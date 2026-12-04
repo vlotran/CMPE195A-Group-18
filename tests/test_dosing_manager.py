@@ -1,0 +1,253 @@
+"""Tests for the dosing manager: automatic dosing, fail-safes and manual doses.
+
+A fake link stands in for MQTT and the ESP32: it answers each dose command
+with "started" and "dosed" (or "rejected") the way the board does.
+"""
+
+import asyncio
+
+import pytest
+import pytest_asyncio
+
+from backend.src.config.settings import settings
+from backend.src.services import dosing_manager as dm_module
+from backend.src.services.dosing_manager import DosingManager
+from backend.src.storage import db_manager
+
+
+class FakeLink:
+    def __init__(self, reject=None):
+        self.online = True
+        self.status = {"enabled": True, "pumps": {}}
+        self.sent = []
+        self.reject = reject          # reason string -> reject every dose
+        self._on_event = None
+
+    def start(self, on_event):
+        self._on_event = on_event
+
+    def stop(self):
+        pass
+
+    def send(self, command):
+        self.sent.append(command)
+        if command["cmd"] == "dose":
+            loop = asyncio.get_running_loop()
+            base = {"id": command["id"], "pump": command["pump"]}
+            if self.reject:
+                loop.call_soon(self._on_event, {**base, "event": "rejected", "reason": self.reject})
+            else:
+                loop.call_soon(self._on_event, {**base, "event": "started", "ml": command["ml"]})
+                loop.call_soon(self._on_event, {**base, "event": "dosed", "ml": command["ml"]})
+        elif command["cmd"] == "enable":
+            self.status["enabled"] = command["on"]
+        return True
+
+    def doses(self):
+        return [(c["pump"], c["ml"]) for c in self.sent if c["cmd"] == "dose"]
+
+
+@pytest_asyncio.fixture
+async def setup(tmp_path, monkeypatch):
+    db_manager.db_path = str(tmp_path / "dosing-test.db")
+    await db_manager.initialize()
+    monkeypatch.setattr(settings, "dosing_enabled", True)
+    monkeypatch.setattr(settings, "use_mock_sensors", False)
+    monkeypatch.setattr(settings, "dosing_mix_wait_minutes", 0)
+    monkeypatch.setattr(settings, "dosing_confirm_readings", 1)
+    monkeypatch.setattr(dm_module, "NUTRIENT_GAP_S", 0)
+
+    user_id = await db_manager.create_user("Dose Tester", "dose@example.com", "x")
+    await db_manager.seed_user_profiles(user_id)
+    profile = await db_manager.get_active_configuration(user_id)
+
+    link = FakeLink()
+    manager = DosingManager(link_factory=lambda: link)
+    await manager.start()
+    manager._last_dose_at = None          # skip the start-up mixing wait
+    yield manager, link, user_id, profile
+    await manager.stop()
+
+
+def water(ph, tds):
+    return {"ph": {"status": "ok", "ph": ph}, "ec": {"status": "ok", "tds_ppm": tds}}
+
+
+def in_range(profile):
+    return (profile["ph_min"] + profile["ph_max"]) / 2, (profile["tds_min"] + profile["tds_max"]) / 2
+
+
+async def settle(manager):
+    if manager._task is not None:
+        await manager._task
+    for _ in range(5):                   # let the dose-log writes finish
+        await asyncio.sleep(0)
+    await asyncio.gather(*manager._background)
+
+
+@pytest.mark.asyncio
+async def test_high_ph_doses_ph_down(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await manager.set_automatic(ph=True, nutrients=False, user_id=user_id)
+
+    await manager.evaluate(water(profile["ph_max"] + 0.5, tds))
+    await settle(manager)
+
+    assert link.doses() == [("ph_down", settings.dosing_ph_step_ml)]
+    recent = await db_manager.get_recent_doses()
+    assert recent[0]["status"] == "done" and recent[0]["source"] == "auto"
+
+
+@pytest.mark.asyncio
+async def test_low_tds_doses_base_a_then_base_b(setup):
+    manager, link, user_id, profile = setup
+    await manager.set_automatic(ph=True, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(profile["ph_max"] + 0.5, profile["tds_min"] - 100))
+    await settle(manager)
+
+    step = settings.dosing_nutrient_step_ml
+    assert link.doses() == [("nutrient_a", step), ("nutrient_b", step)]
+
+
+@pytest.mark.asyncio
+async def test_nothing_happens_when_automatic_is_off(setup):
+    manager, link, _user_id, profile = setup
+    await manager.evaluate(water(profile["ph_max"] + 1, profile["tds_min"] - 100))
+    assert link.doses() == []
+
+
+@pytest.mark.asyncio
+async def test_impossible_reading_shuts_off_and_alerts(setup):
+    manager, link, user_id, profile = setup
+    await manager.set_automatic(ph=True, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(12.0, 700))
+
+    state = await db_manager.get_dosing_state()
+    assert state["shutoff"] is True and "pH sensor" in state["shutoff_reason"]
+    enables = [c for c in link.sent if c["cmd"] == "enable"]
+    assert enables and enables[-1]["on"] is False
+    alerts = await db_manager.get_alerts(user_id)
+    assert any(a["alert_type"] == "dosing" and a["severity"] == "danger" for a in alerts)
+
+    # stays off: no more automatic or manual doses until someone resets it
+    await manager.evaluate(water(profile["ph_max"] + 1, 700))
+    assert link.doses() == []
+    with pytest.raises(RuntimeError):
+        await manager.manual_dose("ph_down", 1.0, user_id)
+
+
+@pytest.mark.asyncio
+async def test_ph_moving_the_wrong_way_shuts_off(setup):
+    manager, link, user_id, profile = setup
+    _ph, tds = in_range(profile)
+    high = profile["ph_max"] + 0.5
+    await manager.set_automatic(ph=True, nutrients=False, user_id=user_id)
+
+    await manager.evaluate(water(high, tds))
+    await settle(manager)
+    await manager.evaluate(water(high + 0.4, tds))   # pH Down made it go UP
+
+    state = await db_manager.get_dosing_state()
+    assert state["shutoff"] is True and "swapped" in state["shutoff_reason"]
+
+
+@pytest.mark.asyncio
+async def test_doses_with_no_effect_shut_off(setup):
+    manager, link, user_id, profile = setup
+    ph, _tds = in_range(profile)
+    low = profile["tds_min"] - 100
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    for _ in range(4):
+        await manager.evaluate(water(ph, low))
+        await settle(manager)
+
+    state = await db_manager.get_dosing_state()
+    assert state["shutoff"] is True and "did not change" in state["shutoff_reason"]
+    assert len(link.doses()) == 6          # 3 steps of Base A + Base B
+
+
+@pytest.mark.asyncio
+async def test_daily_limit_pauses_automatic_dosing(setup, monkeypatch):
+    manager, link, user_id, profile = setup
+    _ph, tds = in_range(profile)
+    monkeypatch.setattr(settings, "dosing_ph_daily_max_ml", 1.5)
+    await manager.set_automatic(ph=True, nutrients=False, user_id=user_id)
+
+    high = profile["ph_max"] + 0.5
+    await manager.evaluate(water(high, tds))
+    await settle(manager)
+    await manager.evaluate(water(high - 0.2, tds))      # still high, second dose would pass 1.5 mL
+
+    assert len(link.doses()) == 1
+    assert "24 h limit" in manager._status_text
+    alerts = await db_manager.get_alerts(user_id)
+    assert any("24 h limit" in a["message"] for a in alerts)
+
+
+@pytest.mark.asyncio
+async def test_rejected_dose_is_logged_and_not_judged(setup):
+    manager, link, user_id, profile = setup
+    _ph, tds = in_range(profile)
+    link.reject = "over 24 h limit"
+    await manager.set_automatic(ph=True, nutrients=False, user_id=user_id)
+
+    await manager.evaluate(water(profile["ph_max"] + 0.5, tds))
+    await settle(manager)
+
+    recent = await db_manager.get_recent_doses()
+    assert recent[0]["status"] == "rejected" and recent[0]["delivered_ml"] == 0
+    assert manager._tracker.pending is None
+
+
+@pytest.mark.asyncio
+async def test_manual_dose_checks_limits_and_board(setup):
+    manager, link, user_id, _profile = setup
+    with pytest.raises(ValueError):
+        await manager.manual_dose("ph_up", 50, user_id)
+    link.online = False
+    with pytest.raises(RuntimeError):
+        await manager.manual_dose("ph_up", 1, user_id)
+    link.online = True
+
+    await manager.manual_dose("nutrients", 2, user_id)
+    await settle(manager)
+    assert link.doses() == [("nutrient_a", 2), ("nutrient_b", 2)]
+    totals = await db_manager.get_daily_dose_totals()
+    assert totals == {"nutrient_a": 2.0, "nutrient_b": 2.0}
+
+
+@pytest.mark.asyncio
+async def test_reset_clears_the_shutoff_and_re_enables_the_board(setup):
+    manager, link, user_id, _profile = setup
+    await manager._shutoff("test", user_id)
+    await manager.reset_shutoff()
+
+    state = await db_manager.get_dosing_state()
+    assert state["shutoff"] is False and state["shutoff_reason"] is None
+    assert link.sent[-1] == {"cmd": "enable", "on": True}
+
+
+@pytest.mark.asyncio
+async def test_automatic_needs_real_sensors(setup, monkeypatch):
+    manager, _link, user_id, _profile = setup
+    monkeypatch.setattr(settings, "use_mock_sensors", True)
+    with pytest.raises(RuntimeError):
+        await manager.set_automatic(ph=True, nutrients=False, user_id=user_id)
+
+
+@pytest.mark.asyncio
+async def test_state_reports_pumps_targets_and_history(setup):
+    manager, _link, user_id, profile = setup
+    await manager.manual_dose("ph_down", 1, user_id)
+    await settle(manager)
+
+    state = await manager.get_state(user_id)
+    assert state["available"] and state["online"]
+    assert [p["id"] for p in state["pumps"]] == ["ph_down", "ph_up", "nutrient_a", "nutrient_b"]
+    assert state["pumps"][0]["daily_ml"] == 1.0
+    assert state["targets"]["ph_min"] == profile["ph_min"]
+    assert state["recent"][0]["pump"] == "ph_down"

@@ -43,7 +43,25 @@ class Settings(BaseSettings):
     actuator_profile_user_id: Optional[int] = None
     actuator_hardware_enabled: bool = False
 
-    # Controller identity 
+    # Nutrient / pH dosing (ESP32 over MQTT). Off until set on the Pi's .env
+    dosing_enabled: bool = False
+    mqtt_host: str = "localhost"
+    mqtt_port: int = 1883
+    mqtt_username: str = ""
+    mqtt_password: str = ""
+    # One automatic step. pH Up/Down are diluted 1:10; nutrients are concentrate
+    # and each step doses Base A, waits, then the same amount of Base B
+    dosing_ph_step_ml: float = 1.0
+    dosing_nutrient_step_ml: float = 2.0
+    # Wait after any dose before automatic dosing may act again (mixing time)
+    dosing_mix_wait_minutes: float = 10.0
+    # Readings in a row outside the range before automatic dosing acts
+    dosing_confirm_readings: int = 3
+    # Automatic-dosing limits per pump over 24 h. The ESP32 has its own limits too
+    dosing_ph_daily_max_ml: float = 20.0
+    dosing_nutrient_daily_max_ml: float = 30.0
+
+    # Controller identity
     # Name shown in the frontend navbar. Override with CONTROLLER_NAME in .env;
     # otherwise falls back to the Pi's hostname (e.g. "raspberrypi")
     controller_name: str = socket.gethostname()

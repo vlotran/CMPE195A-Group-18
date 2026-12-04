@@ -297,6 +297,7 @@ function AuthedApp({ user, onLogout, onAccountDeleted, onPasswordReset, onEmailC
                     onSetActuator={setActuatorOutput}
                     onSaveLightSchedule={updateLightSchedule}
                     onSetAutomatic={setAutomaticControl}
+                    showDosing
                 />
             ) : dataFreePage ? (
                 dataFreePage

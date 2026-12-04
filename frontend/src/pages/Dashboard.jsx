@@ -7,7 +7,7 @@
  * Extracted from App.jsx so each page has its own component
  *
  * Grouped into titled sections (components/DashboardSection.jsx):
- *   Camera & Controls, Sensors (air row, then water row), Last 24 Hours
+ *   Camera & Controls, Nutrient & pH Dosing, Sensors (air row, then water row), Last 24 Hours
  */
 
 import React from "react";
@@ -17,6 +17,7 @@ import ProfileIndicator from "../components/ProfileIndicator.jsx";
 import CameraWidget from "../components/CameraWidget.jsx";
 import AlertsButton from "../components/AlertsButton.jsx";   // NEW
 import ActuatorControls from "../components/ActuatorControls.jsx";
+import DosingControls from "../components/DosingControls.jsx";
 import DashboardSection from "../components/DashboardSection.jsx";
 import { useAirSensor } from "../contexts/AirSensorContext.jsx";
 import { AIR_SENSOR_LABEL, BME280, BME680 } from "../utils/airSensor.js";
@@ -37,6 +38,7 @@ function Dashboard({
     onSetActuator,
     onSaveLightSchedule,
     onSetAutomatic,
+    showDosing = false,   // the demo app has no backend, so it leaves this off
 }) {
     // Air temperature / humidity come from the sensor picked in Appearance
     // The demo's mock data has no per-sensor values, so it is plain ones
@@ -72,6 +74,12 @@ function Dashboard({
                     />
                 </div>
             </DashboardSection>
+
+            {showDosing && (
+                <DashboardSection title="Nutrient & pH Dosing" className="dashboard-section--dosing">
+                    <DosingControls />
+                </DashboardSection>
+            )}
 
             {/* Sensor cards: air on the first row, water chemistry on the second */}
             <DashboardSection title="Sensors" className="dashboard-section--sensors">
