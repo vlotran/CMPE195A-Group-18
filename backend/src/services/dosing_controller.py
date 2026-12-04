@@ -1,0 +1,233 @@
+"""Hardware-independent rules for automatic pH and nutrient dosing.
+
+The dosing manager feeds each sensor cycle through these functions and acts
+on the result. Keeping the rules here, with no MQTT or database access, lets
+the tests cover every fail-safe without hardware.
+"""
+
+from dataclasses import dataclass, field
+import math
+from typing import Mapping, Optional
+
+
+# Pump ids match the ESP32 firmware (firmware/dosing_esp32)
+PUMPS = {
+    "nutrient_a": {"label": "Base A", "kind": "nutrient"},
+    "nutrient_b": {"label": "Base B", "kind": "nutrient"},
+    "ph_down": {"label": "pH Down", "kind": "ph"},
+    "ph_up": {"label": "pH Up", "kind": "ph"},
+}
+
+# Readings outside these ranges mean a sensor fault, not water that needs
+# fixing, so automatic dosing shuts off instead of acting on them
+PH_PLAUSIBLE = (3.0, 10.0)
+TDS_PLAUSIBLE_MAX = 1000.0   # the TDS board reads up to about 1000 ppm
+TDS_IN_WATER_MIN = 5.0       # below this the probe is probably out of the water
+
+# Response check after an automatic dose has had time to mix
+PH_MIN_EFFECT = 0.05         # smaller moves count as "no effect"
+PH_WRONG_WAY = 0.2           # moving this far the wrong way = bottles swapped?
+TDS_MIN_EFFECT = 5.0         # ppm
+NO_EFFECT_LIMIT = 3          # doses in a row with no effect before shutting off
+
+# pH Up soon after pH Down (or the reverse) means the doses overshoot
+OVERSHOOT_WINDOW_S = 60 * 60
+
+
+@dataclass(frozen=True)
+class Targets:
+    ph_min: float
+    ph_max: float
+    tds_min: float
+    tds_max: float
+
+    @classmethod
+    def from_profile(cls, profile: Mapping) -> "Targets":
+        values = {k: float(profile[k]) for k in ("ph_min", "ph_max", "tds_min", "tds_max")}
+        if not all(math.isfinite(v) for v in values.values()):
+            raise ValueError("Profile dosing ranges must be numbers")
+        if values["ph_min"] >= values["ph_max"] or values["tds_min"] >= values["tds_max"]:
+            raise ValueError("Profile minimum must be below its maximum")
+        return cls(**values)
+
+
+@dataclass(frozen=True)
+class WaterReading:
+    ph: Optional[float]          # None = no usable reading this cycle
+    tds: Optional[float]
+    fault: Optional[str] = None  # set when a reading is physically implausible
+    note: str = ""               # why a value is missing, for the status line
+
+
+def _number(value) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def read_water(readings: Mapping[str, Mapping]) -> WaterReading:
+    """Pull pH and TDS out of one sensor cycle and flag impossible values."""
+    notes = []
+    ph = tds = None
+
+    ph_data = readings.get("ph") or {}
+    if ph_data.get("status") == "ok":
+        ph = _number(ph_data.get("ph"))
+        if ph is not None and (not math.isfinite(ph) or not PH_PLAUSIBLE[0] <= ph <= PH_PLAUSIBLE[1]):
+            return WaterReading(None, None, fault=f"pH sensor read {ph}, outside {PH_PLAUSIBLE[0]:g}-{PH_PLAUSIBLE[1]:g}. Check the probe.")
+    if ph is None:
+        notes.append("no pH reading")
+
+    ec_data = readings.get("ec") or {}
+    if ec_data.get("status") == "ok":
+        tds = _number(ec_data.get("tds_ppm"))
+        if tds is not None and (not math.isfinite(tds) or tds < 0 or tds > TDS_PLAUSIBLE_MAX):
+            return WaterReading(None, None, fault=f"TDS sensor read {tds} ppm, outside 0-{TDS_PLAUSIBLE_MAX:g}. Check the probe.")
+        if tds is not None and tds < TDS_IN_WATER_MIN:
+            notes.append("TDS near 0, is the probe in the water?")
+            tds = None
+    if tds is None and not any("TDS" in n for n in notes):
+        notes.append("no TDS reading")
+
+    return WaterReading(ph, tds, note="; ".join(notes))
+
+
+@dataclass
+class Streaks:
+    """Readings in a row on the wrong side of each range edge."""
+    ph_high: int = 0
+    ph_low: int = 0
+    tds_low: int = 0
+
+    def update(self, water: WaterReading, targets: Targets) -> None:
+        if water.ph is None:
+            self.ph_high = self.ph_low = 0
+        else:
+            self.ph_high = self.ph_high + 1 if water.ph > targets.ph_max else 0
+            self.ph_low = self.ph_low + 1 if water.ph < targets.ph_min else 0
+        if water.tds is None:
+            self.tds_low = 0
+        else:
+            self.tds_low = self.tds_low + 1 if water.tds < targets.tds_min else 0
+
+    def reset(self) -> None:
+        self.ph_high = self.ph_low = self.tds_low = 0
+
+
+def choose_action(
+    water: WaterReading,
+    targets: Targets,
+    streaks: Streaks,
+    *,
+    want_ph: bool,
+    want_nutrients: bool,
+    confirm: int,
+) -> tuple[Optional[str], str]:
+    """Return (action, explanation). Action is "nutrients", "ph_down", "ph_up" or None.
+
+    Nutrients come first: they shift pH, so pH is corrected after EC is right.
+    """
+    if want_nutrients and water.tds is not None and water.tds < targets.tds_min:
+        if streaks.tds_low >= confirm:
+            return "nutrients", f"TDS {water.tds:.0f} ppm is below {targets.tds_min:.0f}"
+        return None, f"TDS low, confirming ({streaks.tds_low}/{confirm})"
+
+    if want_ph and water.ph is not None:
+        if water.ph > targets.ph_max:
+            if streaks.ph_high >= confirm:
+                return "ph_down", f"pH {water.ph:.2f} is above {targets.ph_max:.2f}"
+            return None, f"pH high, confirming ({streaks.ph_high}/{confirm})"
+        if water.ph < targets.ph_min:
+            if streaks.ph_low >= confirm:
+                return "ph_up", f"pH {water.ph:.2f} is below {targets.ph_min:.2f}"
+            return None, f"pH low, confirming ({streaks.ph_low}/{confirm})"
+
+    parts = []
+    if want_ph:
+        parts.append("pH in range" if water.ph is not None else "waiting for a pH reading")
+    if want_nutrients:
+        if water.tds is None:
+            parts.append("waiting for a TDS reading")
+        elif water.tds > targets.tds_max:
+            # dosing can only add nutrients; too strong needs fresh water
+            parts.append(f"TDS {water.tds:.0f} ppm is above {targets.tds_max:.0f}, top up with water")
+        else:
+            parts.append("TDS in range")
+    return None, ", ".join(parts) or "automatic dosing is off"
+
+
+def judge_response(action: str, before: float, after: float) -> str:
+    """How the water responded to an automatic dose: "ok", "no_effect" or "wrong_way"."""
+    change = after - before
+    if action == "ph_down":
+        if change >= PH_WRONG_WAY:
+            return "wrong_way"
+        return "ok" if change <= -PH_MIN_EFFECT else "no_effect"
+    if action == "ph_up":
+        if change <= -PH_WRONG_WAY:
+            return "wrong_way"
+        return "ok" if change >= PH_MIN_EFFECT else "no_effect"
+    if action == "nutrients":
+        return "ok" if change >= TDS_MIN_EFFECT else "no_effect"
+    raise ValueError(f"Unknown action: {action}")
+
+
+@dataclass
+class PendingCheck:
+    """An automatic dose whose effect is checked after the mixing wait."""
+    action: str
+    before: float
+    dosed_at: float   # monotonic seconds
+
+
+@dataclass
+class ResponseTracker:
+    """Fail-safes that look at what earlier automatic doses actually did."""
+    pending: Optional[PendingCheck] = None
+    no_effect: dict = field(default_factory=lambda: {"ph": 0, "nutrients": 0})
+    last_ph_action: Optional[tuple[str, float]] = None   # (action, monotonic time)
+
+    def check(self, water: WaterReading) -> Optional[str]:
+        """Judge the pending dose against this reading. Returns a shutoff reason or None."""
+        if self.pending is None:
+            return None
+        p = self.pending
+        after = water.tds if p.action == "nutrients" else water.ph
+        if after is None:
+            return None            # keep waiting for a reading
+        self.pending = None
+        loop = "nutrients" if p.action == "nutrients" else "ph"
+        verdict = judge_response(p.action, p.before, after)
+        if verdict == "wrong_way":
+            label = PUMPS[p.action]["label"]
+            return (f"pH moved the wrong way after {label} ({p.before:.2f} to {after:.2f}). "
+                    "Check that the pH Up and pH Down bottles are not swapped.")
+        if verdict == "no_effect":
+            self.no_effect[loop] += 1
+            if self.no_effect[loop] >= NO_EFFECT_LIMIT:
+                what = "TDS" if loop == "nutrients" else "pH"
+                return (f"{what} did not change after {NO_EFFECT_LIMIT} automatic doses in a row. "
+                        "Check the bottle levels, tubing and probe.")
+        else:
+            self.no_effect[loop] = 0
+        return None
+
+    def overshoot(self, action: str, now: float) -> Optional[str]:
+        """Shut off if pH needs the opposite correction soon after the last one."""
+        if action not in ("ph_up", "ph_down") or self.last_ph_action is None:
+            return None
+        last, when = self.last_ph_action
+        if last != action and now - when < OVERSHOOT_WINDOW_S:
+            return (f"pH needed {PUMPS[action]['label']} within an hour of {PUMPS[last]['label']}, "
+                    "so the doses are overshooting. Lower DOSING_PH_STEP_ML or widen the pH range.")
+        return None
+
+    def record(self, action: str, before: float, now: float) -> None:
+        self.pending = PendingCheck(action, before, now)
+        if action in ("ph_up", "ph_down"):
+            self.last_ph_action = (action, now)
+
+    def reset(self) -> None:
+        self.pending = None
+        self.no_effect = {"ph": 0, "nutrients": 0}
+        self.last_ph_action = None

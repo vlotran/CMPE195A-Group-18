@@ -1,0 +1,233 @@
+/* Dosing panel (DosingControls.jsx). Builds on .actuator-panel and its switch */
+.dosing-panel {
+    height: auto;
+    overflow: visible;
+    margin-bottom: 24px;
+}
+
+.dosing-heading-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dosing-pill {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid rgba(var(--fg-rgb), 0.25);
+    color: rgba(var(--fg-rgb), 0.6);
+}
+
+.dosing-pill.online {
+    border-color: rgba(46, 160, 67, 0.6);
+    background: rgba(46, 160, 67, 0.12);
+    color: #2ea043;
+}
+
+.dosing-pill.offline {
+    border-color: rgba(224, 64, 64, 0.6);
+    background: rgba(224, 64, 64, 0.12);
+    color: #e04040;
+}
+
+.dosing-button {
+    padding: 6px 14px;
+    border: 1px solid rgba(var(--accent-rgb), 0.6);
+    border-radius: 8px;
+    background: rgba(var(--accent-rgb), 0.12);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dosing-button:hover:not(:disabled) {
+    background: rgba(var(--accent-rgb), 0.25);
+}
+
+.dosing-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.dosing-stop:not(:disabled) {
+    border-color: rgba(224, 64, 64, 0.7);
+    background: rgba(224, 64, 64, 0.15);
+    color: #e04040;
+}
+
+.dosing-error {
+    margin: 0 0 10px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    color: #e04040;
+    background: rgba(231, 76, 60, 0.12);
+    font-size: 0.82rem;
+}
+
+.dosing-shutoff {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 4px 0 14px;
+    padding: 12px 14px;
+    border: 1px solid rgba(224, 64, 64, 0.55);
+    border-radius: 10px;
+    background: rgba(224, 64, 64, 0.1);
+    text-align: left;
+}
+
+.dosing-shutoff div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.dosing-shutoff strong {
+    color: #e04040;
+}
+
+.dosing-shutoff span {
+    font-size: 0.88rem;
+}
+
+.dosing-shutoff small,
+.dosing-manual-name small,
+.dosing-auto-row small {
+    color: rgba(var(--fg-rgb), 0.55);
+    font-size: 0.75rem;
+}
+
+.dosing-now {
+    margin: 0 0 12px;
+    color: var(--accent);
+    font-weight: 600;
+    text-align: left;
+}
+
+.dosing-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+}
+
+.dosing-panel h3 {
+    margin: 4px 0 8px;
+    font-size: 0.95rem;
+    text-align: left;
+    color: var(--text);
+}
+
+.dosing-auto-row,
+.dosing-manual-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    border-bottom: 1px solid rgba(var(--fg-rgb), 0.08);
+}
+
+.dosing-auto-row > div,
+.dosing-manual-name {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+}
+
+.dosing-ml {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: rgba(var(--fg-rgb), 0.7);
+}
+
+.dosing-ml input {
+    width: 64px;
+    padding: 5px 7px;
+    border: 1px solid rgba(var(--fg-rgb), 0.2);
+    border-radius: 6px;
+    background: rgba(var(--fg-rgb), 0.05);
+    color: var(--text);
+    font: inherit;
+}
+
+.dosing-note {
+    margin: 10px 0 0;
+    color: rgba(var(--fg-rgb), 0.65);
+    font-size: 0.82rem;
+    text-align: left;
+}
+
+.dosing-water {
+    margin: 6px 0 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.dosing-recent {
+    margin-top: 18px;
+}
+
+.dosing-recent ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dosing-recent li {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 0.8fr 0.8fr 0.9fr;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(var(--fg-rgb), 0.06);
+    font-size: 0.82rem;
+    text-align: left;
+}
+
+.dosing-recent time,
+.dose-source {
+    color: rgba(var(--fg-rgb), 0.55);
+}
+
+.dose-source {
+    text-transform: capitalize;
+}
+
+.dose-status {
+    font-weight: 600;
+}
+
+.dose-rejected .dose-status,
+.dose-no_reply .dose-status {
+    color: #e04040;
+}
+
+.dose-done .dose-status {
+    color: #2ea043;
+}
+
+@media (max-width: 760px) {
+    .dosing-columns {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .dosing-recent li {
+        grid-template-columns: 1.3fr 1fr 0.8fr 0.9fr;
+    }
+
+    .dose-source {
+        display: none;
+    }
+}
