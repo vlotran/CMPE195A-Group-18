@@ -29,7 +29,8 @@
 // ---------- Hardware ----------
 // MOSFET board IN1..IN4. Its inputs are active-HIGH: HIGH = pump on.
 const int PUMP_PINS[N_PUMPS] = {25, 26, 32, 33};
-const char *PUMP_NAMES[N_PUMPS] = {"nutrient_b", "nutrient_a", "ph_down", "ph_up"};
+// IN3 (GPIO32) is the pH Up pump, IN4 (GPIO33) is the pH Down pump
+const char *PUMP_NAMES[N_PUMPS] = {"nutrient_b", "nutrient_a", "ph_up", "ph_down"};
 // Measured in place on 2026-12-03 (20 s runs, two runs each)
 const float DEFAULT_FLOW[N_PUMPS] = {0.70, 0.70, 0.85, 0.70};
 // Largest single dose and rolling 24 h total, per pump (mL).
@@ -276,7 +277,7 @@ void setEnabled(bool on, const String &reason) {
 }
 
 // ================= Commands =================
-// Accepts e.g. {"flow":{"ph_down":0.85},"max_dose_ml":{"ph_up":4},"min_gap_s":30}
+// Accepts e.g. {"flow":{"ph_up":0.85},"max_dose_ml":{"ph_up":4},"min_gap_s":30}
 void applyConfig(JsonDocument &doc) {
   Config next = cfg;
   const char *fields[3] = {"flow", "max_dose_ml", "daily_max_ml"};
