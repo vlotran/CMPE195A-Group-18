@@ -342,14 +342,14 @@ class DatabaseManager:
 
                 cursor = await db.execute(
                     """
-                    SELECT * FROM sensor_readings 
-                    WHERE id IN (
-                        SELECT MAX(id) 
-                        FROM sensor_readings 
-                        GROUP BY sensor_type
-                    )
-                    ORDER BY sensor_type
-                """
+                    SELECT * FROM (SELECT * FROM sensor_readings WHERE sensor_type = 'bme280' ORDER BY timestamp DESC LIMIT 1)
+                    UNION ALL
+                    SELECT * FROM (SELECT * FROM sensor_readings WHERE sensor_type = 'bme680' ORDER BY timestamp DESC LIMIT 1)
+                    UNION ALL
+                    SELECT * FROM (SELECT * FROM sensor_readings WHERE sensor_type = 'ec'     ORDER BY timestamp DESC LIMIT 1)
+                    UNION ALL
+                    SELECT * FROM (SELECT * FROM sensor_readings WHERE sensor_type = 'ph'     ORDER BY timestamp DESC LIMIT 1)
+                    """
                 )
 
                 rows = await cursor.fetchall()

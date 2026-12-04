@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 
 from backend.src.config.settings import settings
 from backend.src.storage import db_manager
@@ -85,12 +86,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+# skip the MJPEG camera stream so frames aren't buffered or re-compressed
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=1000,
+    exclude_content_types=("multipart/x-mixed-replace",),
+)
 # Include routers
 app.include_router(health.router)
 app.include_router(sensors.router)
 app.include_router(configurations.router)
 app.include_router(alerts.router)
+
 
 app.include_router(auth.router)
 app.include_router(camera.router)
