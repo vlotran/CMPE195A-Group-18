@@ -10,6 +10,7 @@ from backend.src.sensors.sensor_factory import SensorFactory
 from backend.src.storage import db_manager
 from backend.src.config.settings import settings
 from backend.src.utils.logger import logger
+from backend.src.services.data_collector import data_collector
 
 router = APIRouter(prefix="/api/sensors", tags=["sensors"])
 
@@ -26,10 +27,9 @@ async def get_current_readings():
     """
     try:
         # Create sensor manager
-        sensor_manager = SensorFactory.get_sensor_manager(
+        sensor_manager = data_collector.sensor_manager or SensorFactory.get_sensor_manager(
             use_mock=settings.use_mock_sensors
         )
-
         # Read all sensors
         readings = await sensor_manager.read_all()
 

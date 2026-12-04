@@ -40,8 +40,9 @@ async def system_status(user: dict | None = Depends(get_optional_user)):
         - Sensor status
         - Active configuration
     """
-    # Get sensor status
-    sensor_manager = SensorFactory.get_sensor_manager(
+    # reuse the data collector's sensors. Calling SensorFactory here re-initialized the real
+    # hardware on EVERY request (blocking time.sleep() calls), freezing the whole server ~2 s
+    sensor_manager = data_collector.sensor_manager or SensorFactory.get_sensor_manager(
         use_mock=settings.use_mock_sensors
     )
     sensor_status = sensor_manager.get_all_status()
