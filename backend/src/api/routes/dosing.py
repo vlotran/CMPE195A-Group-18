@@ -67,6 +67,16 @@ async def set_automatic(request: AutomaticRequest, user: dict = Depends(get_curr
     return await dosing_manager.get_state(user["id"])
 
 
+@router.post("/base-b-added")
+async def confirm_base_b_added(user: dict = Depends(get_current_user)):
+    """The user checked that Base B went in although the board never confirmed it."""
+    try:
+        await dosing_manager.confirm_base_b_added()
+    except Exception as exc:
+        _raise(exc)
+    return await dosing_manager.get_state(user["id"])
+
+
 @router.post("/reset")
 async def reset(user: dict = Depends(get_current_user)):
     """Clear a dosing shutoff once the problem has been fixed."""

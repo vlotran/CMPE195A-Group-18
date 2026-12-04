@@ -216,6 +216,35 @@ class DatabaseManager:
             )
             return [dict(row) for row in await cursor.fetchall()]
 
+    async def get_nutrient_doses(self, limit: int = 20) -> List[Dict]:
+        """Latest Base A / Base B doses, newest first (for matching pairs)."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                "SELECT * FROM dose_log WHERE pump IN ('nutrient_a', 'nutrient_b') "
+                "ORDER BY id DESC LIMIT ?",
+                (limit,),
+            )
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def confirm_doses_added(self, dose_ids: List[str]) -> None:
+        """A user saw these doses go in although the board never confirmed them."""
+        if not dose_ids:
+            return
+        marks = ", ".join("?" for _ in dose_ids)
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                f"""
+                UPDATE dose_log
+                SET status = 'done', delivered_ml = requested_ml,
+                    reason = 'confirmed added by a user',
+                    finished_at = CURRENT_TIMESTAMP
+                WHERE dose_id IN ({marks}) AND status IN ('sent', 'running', 'no_reply')
+                """,
+                list(dose_ids),
+            )
+            await db.commit()
+
     async def get_daily_dose_totals(self, source: Optional[str] = None) -> Dict[str, float]:
         """mL per pump over the last 24 h. Unfinished doses count at their requested size."""
         query = """

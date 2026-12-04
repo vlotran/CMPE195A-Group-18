@@ -4,6 +4,7 @@ import pytest
 
 from backend.src.services.dosing_controller import (
     NO_EFFECT_LIMIT,
+    base_b_shortfall,
     ResponseTracker,
     Streaks,
     Targets,
@@ -138,3 +139,38 @@ def test_opposite_ph_correction_within_an_hour_is_overshoot():
 def test_profile_with_inverted_range_is_rejected():
     with pytest.raises(ValueError):
         Targets.from_profile({"ph_min": 7, "ph_max": 6, "tds_min": 1, "tds_max": 2})
+
+
+def dose(id, pump, status, ml=2.0, delivered=None):
+    return {"id": id, "dose_id": f"d{id}", "pump": pump, "status": status,
+            "requested_ml": ml, "delivered_ml": delivered}
+
+
+def test_matched_pair_has_no_shortfall():
+    rows = [dose(2, "nutrient_b", "done", delivered=2), dose(1, "nutrient_a", "done", delivered=2)]
+    assert base_b_shortfall(rows) is None
+
+
+def test_rejected_base_b_is_a_certain_shortfall():
+    rows = [dose(2, "nutrient_b", "rejected", delivered=0), dose(1, "nutrient_a", "done", delivered=2)]
+    assert base_b_shortfall(rows) == {"ml": 2.0, "certain": True, "dose_ids": []}
+
+
+def test_partly_stopped_base_b_counts_what_went_in():
+    rows = [dose(2, "nutrient_b", "stopped", delivered=1.4), dose(1, "nutrient_a", "done", delivered=2)]
+    assert base_b_shortfall(rows)["ml"] == 0.6
+
+
+def test_base_b_with_no_reply_is_uncertain():
+    rows = [dose(2, "nutrient_b", "no_reply"), dose(1, "nutrient_a", "done", delivered=2)]
+    assert base_b_shortfall(rows) == {"ml": 2.0, "certain": False, "dose_ids": ["d2"]}
+
+
+def test_a_top_up_after_the_pair_closes_the_gap():
+    rows = [dose(3, "nutrient_b", "done", delivered=2), dose(2, "nutrient_b", "rejected", delivered=0),
+            dose(1, "nutrient_a", "done", delivered=2)]
+    assert base_b_shortfall(rows) is None
+
+
+def test_failed_base_a_needs_no_matching():
+    assert base_b_shortfall([dose(1, "nutrient_a", "rejected", delivered=0)]) is None

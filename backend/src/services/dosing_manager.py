@@ -26,6 +26,7 @@ from backend.src.services.dosing_controller import (
     Streaks,
     Targets,
     WaterReading,
+    base_b_shortfall,
     choose_action,
     read_water,
 )
@@ -67,6 +68,7 @@ class DosingManager:
         self._status_text = "Automatic dosing is off"
         self._water = WaterReading(None, None, note="no readings yet")
         self._limit_alerted: set[str] = set()
+        self._base_b_alerted: set[str] = set()
 
     # lifecycle ---------------------------------------------------------
     @property
@@ -161,6 +163,7 @@ class DosingManager:
             "water": {"ph": self._water.ph, "tds": self._water.tds},
             "targets": targets,
             "pumps": pumps,
+            "base_b_shortfall": await self._base_b_shortfall(),
             "recent": await db_manager.get_recent_doses(8),
         }
 
@@ -302,14 +305,44 @@ class DosingManager:
             await self._shutoff(reason, state["auto_user_id"])
             return
 
+        want_nutrients = state["auto_nutrients"]
+        paused_note = ""
+        if want_nutrients:
+            shortfall = await self._base_b_shortfall()
+            if shortfall and shortfall["certain"]:
+                # The board reported exactly what went in, so fill the gap now
+                ml = min(shortfall["ml"], self._max_dose("nutrient_b"))
+                if not self._link.online:
+                    self._status_text = "Base B is short, but the dosing board is offline"
+                    return
+                if await self._over_auto_limit([("nutrient_b", ml)], state["auto_user_id"]):
+                    return
+                self._status_text = f"Adding {ml:g} mL Base B to match Base A"
+                self._start_sequence([("nutrient_b", ml)], "auto", state["auto_user_id"])
+                return
+            if shortfall:
+                # Unknown whether Base B went in: never guess, ask the user
+                want_nutrients = False
+                paused_note = "Nutrients paused until you check Base B. "
+                key = ",".join(shortfall["dose_ids"])
+                if key not in self._base_b_alerted:
+                    self._base_b_alerted.add(key)
+                    await self._alert(
+                        state["auto_user_id"], "warning",
+                        "Automatic nutrients paused: Base B may not have been added after "
+                        "Base A. Check whether the Base B bottle went down, then choose "
+                        "\"Base B was added\" or \"Add Base B now\" on the dashboard.",
+                    )
+
         self._streaks.update(water, targets)
         action, why = choose_action(
             water, targets, self._streaks,
-            want_ph=state["auto_ph"], want_nutrients=state["auto_nutrients"],
+            want_ph=state["auto_ph"], want_nutrients=want_nutrients,
             confirm=max(1, settings.dosing_confirm_readings),
         )
         if water.note and action is None and "range" not in why:
             why = f"{why} ({water.note})"
+        why = paused_note + why
         self._status_text = why
         if action is None:
             return
@@ -330,6 +363,16 @@ class DosingManager:
             steps = [(action, settings.dosing_ph_step_ml)]
             before = water.ph
 
+        if await self._over_auto_limit(steps, state["auto_user_id"]):
+            return
+
+        self._tracker.record(action, before, now)
+        self._streaks.reset()
+        self._status_text = f"Dosing: {why}"
+        self._start_sequence(steps, "auto", state["auto_user_id"])
+
+    async def _over_auto_limit(self, steps: list, user_id: Optional[int]) -> bool:
+        """True (and pauses with a warning) if these steps would pass a 24 h automatic limit."""
         totals = await db_manager.get_daily_dose_totals(source="auto")
         for pump, ml in steps:
             cap = (settings.dosing_nutrient_daily_max_ml if PUMPS[pump]["kind"] == "nutrient"
@@ -341,17 +384,28 @@ class DosingManager:
                 if pump not in self._limit_alerted:
                     self._limit_alerted.add(pump)
                     await self._alert(
-                        state["auto_user_id"], "warning",
+                        user_id, "warning",
                         f"Automatic dosing paused: {PUMPS[pump]['label']} reached its "
                         f"24 h limit of {cap:g} mL. Check the reservoir.",
                     )
-                return
+                return True
         self._limit_alerted.clear()
+        return False
 
-        self._tracker.record(action, before, now)
-        self._streaks.reset()
-        self._status_text = f"Dosing: {why}"
-        self._start_sequence(steps, "auto", state["auto_user_id"])
+    async def _base_b_shortfall(self) -> Optional[dict]:
+        """Missing Base B from the last pair; None while a pair is still running."""
+        if self._busy:
+            return None
+        return base_b_shortfall(await db_manager.get_nutrient_doses())
+
+    async def confirm_base_b_added(self) -> None:
+        """A user saw the Base B bottle go down: record the unconfirmed Base B as added."""
+        async with self._lock:
+            shortfall = await self._base_b_shortfall()
+            if shortfall is None or shortfall["certain"]:
+                raise RuntimeError("There is no unconfirmed Base B dose to mark as added.")
+            await db_manager.confirm_doses_added(shortfall["dose_ids"])
+            logger.info(f"Base B doses {shortfall['dose_ids']} confirmed as added by a user")
 
     # dose execution ----------------------------------------------------
     def _max_dose(self, pump: str) -> float:

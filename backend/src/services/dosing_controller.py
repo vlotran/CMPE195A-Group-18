@@ -231,3 +231,36 @@ class ResponseTracker:
         self.pending = None
         self.no_effect = {"ph": 0, "nutrients": 0}
         self.last_ph_action = None
+
+
+# Statuses where the board pumped all or part of a dose
+DELIVERED = {"done", "stopped"}
+# Statuses where nobody knows yet whether the board pumped it
+UNCERTAIN = {"sent", "running", "no_reply"}
+
+
+def base_b_shortfall(rows: list[Mapping]) -> Optional[dict]:
+    """How much Base B is missing from the last nutrient pair, or None if matched.
+
+    Base A and Base B go in equal amounts and Base A always goes first, so
+    only Base B can come up short. `rows` are dose-log rows, newest first.
+    Returns {"ml", "certain", "dose_ids"}: certain=True when the board reported
+    exactly what it pumped (rejected or stopped), so the gap can be filled
+    without asking; dose_ids lists Base B doses nobody knows the outcome of.
+    """
+    a = next((r for r in rows if r["pump"] == "nutrient_a"), None)
+    if a is None or a["status"] not in DELIVERED:
+        return None
+
+    def delivered(r) -> float:
+        if r["status"] not in DELIVERED:
+            return 0.0
+        value = r.get("delivered_ml")
+        return float(value if value is not None else r["requested_ml"])
+
+    b_rows = [r for r in rows if r["pump"] == "nutrient_b" and r["id"] > a["id"]]
+    missing = round(delivered(a) - sum(delivered(r) for r in b_rows), 2)
+    if missing < 0.1:
+        return None
+    unknown = [r["dose_id"] for r in b_rows if r["status"] in UNCERTAIN]
+    return {"ml": missing, "certain": not unknown, "dose_ids": unknown}
