@@ -258,6 +258,9 @@ async def test_state_reports_pumps_targets_and_history(setup):
     assert state["pumps"][0]["daily_ml"] == 1.0
     assert state["targets"]["ph_min"] == profile["ph_min"]
     assert state["recent"][0]["pump"] == "ph_down"
+    assert state["auto"]["ph_daily_max_ml"] == settings.dosing_ph_daily_max_ml
+    assert state["auto"]["nutrient_daily_max_ml"] == settings.dosing_nutrient_daily_max_ml
+    assert all("daily_max_ml" in p and "max_dose_ml" in p for p in state["pumps"])
 
 
 async def log_pair(a_status="done", b_status="no_reply", ml=2.0):

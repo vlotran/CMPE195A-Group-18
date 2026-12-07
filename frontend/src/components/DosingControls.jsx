@@ -100,6 +100,8 @@ function ManualRow({ row, pumps, disabled, onDose }) {
     const info = row.pumps.map((id) => pumps.find((p) => p.id === id)).filter(Boolean);
     const maxMl = info.length ? Math.min(...info.map((p) => p.max_dose_ml)) : 0;
     const today = info.reduce((sum, p) => sum + (p.daily_ml || 0), 0);
+    // The board's own limits (manual and automatic doses both count)
+    const dailyMax = info.length ? Math.min(...info.map((p) => p.daily_max_ml)) : 0;
     const value = Number(ml);
     const valid = Number.isFinite(value) && value >= 0.1 && value <= maxMl;
 
@@ -107,7 +109,7 @@ function ManualRow({ row, pumps, disabled, onDose }) {
         <div className="dosing-manual-row">
             <span className="dosing-manual-name">
                 <strong>{row.label}</strong>
-                <small>{fmt(today)} mL in 24 h</small>
+                <small>{fmt(today)} / {fmt(dailyMax, 0)} mL in 24 h · up to {fmt(maxMl, 0)} mL a dose</small>
             </span>
             <label className="dosing-ml">
                 <input
@@ -297,6 +299,7 @@ function DosingControls() {
                                     <small>
                                         {targets ? `Keeps pH ${fmt(targets.ph_min)}-${fmt(targets.ph_max)}` : "No active profile"}
                                         {` · ${auto.ph_step_ml ?? "--"} mL steps`}
+                                        {` · max ${auto.ph_daily_max_ml ?? "--"} mL per pump a day`}
                                     </small>
                                 </div>
                                 <Switch
@@ -312,6 +315,7 @@ function DosingControls() {
                                     <small>
                                         {targets ? `Keeps TDS ${fmt(targets.tds_min, 0)}-${fmt(targets.tds_max, 0)} ppm` : "No active profile"}
                                         {` · ${auto.nutrient_step_ml ?? "--"} mL A + B`}
+                                        {` · max ${auto.nutrient_daily_max_ml ?? "--"} mL of each a day`}
                                     </small>
                                 </div>
                                 <Switch
