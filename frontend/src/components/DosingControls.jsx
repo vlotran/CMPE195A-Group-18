@@ -153,7 +153,7 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
-    // Base A / Base B gap over the last 24 h (backend sends null while a dose is running)
+    // Base A / Base B gap (backend sends null while a dose is running)
     const gap = state?.nutrient_imbalance ?? null;
     const gapOther = gap?.pump === "nutrient_a" ? "Base B" : "Base A";
 
@@ -342,7 +342,7 @@ function DosingControls() {
                                 <div className="dosing-match" role="status">
                                     {gap.certain ? (
                                         <p className="dosing-note">
-                                            {gap.label} is {gap.ml} mL behind {gapOther} over the last 24 h.
+                                            {gap.label} is {gap.ml} mL behind {gapOther}.
                                             {auto.nutrients
                                                 ? " Automatic dosing will even them out at its next check."
                                                 : " Add it so the two stay equal."}

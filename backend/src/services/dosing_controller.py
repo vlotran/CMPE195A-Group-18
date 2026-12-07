@@ -242,10 +242,9 @@ UNCERTAIN = {"sent", "running", "no_reply"}
 def nutrient_imbalance(rows: list[Mapping]) -> Optional[dict]:
     """Which of Base A / Base B is behind, and by how much, or None if even.
 
-    Base A and Base B should go in equal amounts. `rows` are the Base A and
-    Base B dose-log rows from the last 24 h, newest first. Base B rows older
-    than the first Base A in the window are skipped: their Base A fell outside
-    it. Returns {"pump", "label", "ml", "certain", "dose_ids"} for the pump
+    Base A and Base B should go in equal amounts. `rows` are recent Base A and
+    Base B dose-log rows, newest first (db_manager.get_nutrient_doses). Base B
+    rows before the first Base A are skipped: their Base A is too old to count. Returns {"pump", "label", "ml", "certain", "dose_ids"} for the pump
     that is behind. Doses nobody knows the outcome of count as nothing pumped:
     on the side that is ahead that can only make the gap smaller than it
     really is, so filling it stays safe; on the side that is behind they make

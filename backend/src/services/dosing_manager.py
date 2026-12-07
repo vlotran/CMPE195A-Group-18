@@ -397,7 +397,7 @@ class DosingManager:
         return False
 
     async def _nutrient_imbalance(self) -> Optional[dict]:
-        """Base A / Base B gap over the last 24 h; None while a dose is running."""
+        """Base A / Base B gap (see get_nutrient_doses); None while a dose is running."""
         if self._busy:
             return None
         return nutrient_imbalance(await db_manager.get_nutrient_doses())
