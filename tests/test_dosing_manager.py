@@ -474,8 +474,12 @@ async def test_balance_now_refuses_while_a_dose_is_running(setup):
     await manager.balance_now(user_id)
     with pytest.raises(RuntimeError, match="already running"):
         await manager.balance_now(user_id)
-    await manager.stop_now()
+    for _ in range(200):                 # let the held dose reach the board
+        if link.doses():
+            break
+        await asyncio.sleep(0.01)
     assert link.doses() == [("nutrient_b", 2.0)]
+    await manager.stop_now()
 
 
 @pytest.mark.asyncio
