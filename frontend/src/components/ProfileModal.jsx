@@ -6,8 +6,8 @@
  *  - profile.id undefined -> Create mode ("create profile")
  * 
  * Temperature: the form keeps temp_min/temp_max in °C (what the backend
- * stores), but the inputs show and accept the unit chosen on the Appearance
- * page. Typed values are converted back to °C as you type
+ * stores), but the inputs show and accept the unit chosen on the Dashboard
+ * (°C|°F in the Sensors header). Typed values are converted back to °C as you type
  *
  * Prop:
  *  - profile: object with form default

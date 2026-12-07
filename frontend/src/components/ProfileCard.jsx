@@ -23,7 +23,7 @@ import { toDisplayTemp, tempSymbol } from "../utils/units.js";
 const fmtTemp = (celsius, unit) => Number(toDisplayTemp(Number(celsius), unit).toFixed(1));
 
 function ProfileCard({profile, onEdit, onDuplicate, onUse, onDelete}) {
-    // Profiles are stored in °C; only the display follows the Appearance setting
+    // Profiles are stored in °C; only the display follows the °C|°F switch on the Dashboard
     const { tempUnit } = useTempUnit();
 
     return (

@@ -8,6 +8,10 @@
  *  - Air sensor (BME280 | BME680): which sensor the Air Temperature and
  *    Air Humidity cards and charts show (AirSensorContext)
  *
+ * The unit and air sensor switches are ALSO in the Dashboard's Sensors
+ * header (components/SensorDisplayToggles.jsx). Both places use the same
+ * contexts, so changing one updates the other.
+ *
  * Both settings come from context, so this page takes no props:
  *  - Theme: ThemeContext sets <html data-theme>, and styles/theme.css
  *    swaps every color variable (saved in localStorage)

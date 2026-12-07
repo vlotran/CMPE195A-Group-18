@@ -67,7 +67,7 @@ export function mapLatestReadingsToCurrent(latestResponse) {
     let latestTimestamp = null;
 
     // Air temperature / humidity per sensor; the dashboard shows the one the
-    // user picked in Appearance (contexts/AirSensorContext.jsx)
+    // user picked on the Dashboard (contexts/AirSensorContext.jsx)
     const byAirSensor = {
         bme280: { temperature: null, humidity: null },
         bme680: { temperature: null, humidity: null },

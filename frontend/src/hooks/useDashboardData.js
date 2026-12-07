@@ -69,7 +69,7 @@ export default function useDashboardData() {
                     temperature: mapHistoricalRowsToMetricChart(bme280History, "temperature"),
                     humidity: mapHistoricalRowsToMetricChart(bme280History, "humidity"),
                     
-                    // both sensors' air charts; Dashboard shows the one picked in Appearance
+                    // both sensors' air charts; Dashboard shows the one picked on the Dashboard
                     byAirSensor: mapAirSensorCharts(bme280History, bme680History),
                     ph: mapHistoricalRowsToMetricChart(phHistory, "ph"),
 

@@ -9,8 +9,18 @@
     margin-bottom: 18px;
 }
 
+/* Title on the left, optional controls (actions) on the right */
+.dashboard-section-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 24px;
+    margin-bottom: 10px;
+}
+
 .dashboard-section-title {
-    margin: 0 0 10px;
+    margin: 0;
     font-size: 1.7rem;
     font-weight: 600;
     letter-spacing: 0.02em;

@@ -33,7 +33,7 @@ function ProfileIndicator({ profile, onManage }) {
         );
     }
 
-    // Temperature is stored in C; show it in the unit chosen on the Appearance page
+    // Temperature is stored in C; show it in the unit chosen on the Dashboard (°C|°F)
     const items = [
         { key: "ph", label: "pH", value: range(profile.ph_min, profile.ph_max) },
         {

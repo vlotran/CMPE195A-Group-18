@@ -9,6 +9,9 @@
  * Grouped into titled sections (components/DashboardSection.jsx):
  *   Camera & Controls, Nutrient & pH Dosing, Sensors (air row, then water row), Last 24 Hours
  *
+ * The Sensors header holds the °C|°F and air sensor switches
+ * (SensorDisplayToggles, moved here from the Appearance page).
+ *
  * The active profile (ProfileIndicator) sits at the top of Sensors, because its
  * ranges decide each card's Normal / Warning / Danger status. Alerts stays in
  * the toolbar at the top of the page.
@@ -23,6 +26,7 @@ import AlertsButton from "../components/AlertsButton.jsx";   // NEW
 import ActuatorControls from "../components/ActuatorControls.jsx";
 import DosingControls from "../components/DosingControls.jsx";
 import DashboardSection from "../components/DashboardSection.jsx";
+import SensorDisplayToggles from "../components/SensorDisplayToggles.jsx";   // MOVED from Appearance
 import { useAirSensor } from "../contexts/AirSensorContext.jsx";
 import { AIR_SENSOR_LABEL, BME280, BME680 } from "../utils/airSensor.js";
 import "../styles/dashboardEnter.css";   // fade-in / slide-up when the dashboard appears
@@ -44,7 +48,7 @@ function Dashboard({
     onSetAutomatic,
     showDosing = false,   // the demo app has no backend, so it leaves this off
 }) {
-    // Air temperature / humidity come from the sensor picked in Appearance
+    // Air temperature / humidity come from the sensor picked with "Air sensor" in the Sensors header
     // The demo's mock data has no per-sensor values, so it is plain ones
     const { airSensor } = useAirSensor();
     const otherSensor = airSensor === BME280 ? BME680 : BME280;
@@ -53,7 +57,7 @@ function Dashboard({
     const airCharts = charts?.byAirSensor?.[airSensor]
         ?? { temperature: charts?.temperature, humidity: charts?.humidity };
     const sensorName = AIR_SENSOR_LABEL[airSensor];
-    const airSourceNote = `${sensorName}, chosen in Appearance (the ${AIR_SENSOR_LABEL[otherSensor]} measures this too)`;
+    const airSourceNote = `${sensorName}, chosen above the cards or in Appearance (the ${AIR_SENSOR_LABEL[otherSensor]} measures this too)`;
 
 
     //"dashboard-enter" = fade-in / slide-up entrance (styles/dashboardEnter.css)
@@ -87,7 +91,11 @@ function Dashboard({
             )}
 
             {/* Sensor cards: air on the first row, water chemistry on the second */}
-            <DashboardSection title="Sensors" className="dashboard-section--sensors">
+            <DashboardSection
+                title="Sensors"
+                actions={<SensorDisplayToggles />}
+                className="dashboard-section--sensors"
+            >
                 {/* MOVED here from the toolbar: the profile sets these cards' ranges */}
                 <ProfileIndicator profile={profile} onManage={onManageProfiles} />
 

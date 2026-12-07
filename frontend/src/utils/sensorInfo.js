@@ -14,13 +14,13 @@
 export const SENSOR_INFO = {
     temperature: {
         measures: "Temperature of the air around the plants.",
-        sensor: "BME280 or BME680, whichever is chosen in Appearance",   // Dashboard passes the exact one
-        unit: "°C or °F. Change the unit in Appearance.",
+        sensor: "BME280 or BME680, whichever is chosen above the cards or in Appearance",   // Dashboard passes the exact one
+        unit: "°C or °F. Change it above the cards or in Appearance.",
         notes: [],
     },
     humidity: {
         measures: "Relative humidity: how much water vapor the air holds compared with the most it could hold at this temperature.",
-        sensor: "BME280 or BME680, whichever is chosen in Appearance",   // Dashboard passes the exact one
+        sensor: "BME280 or BME680, whichever is chosen above the cards or in Appearance",   // Dashboard passes the exact one
         unit: "% (0-100)",
         notes: [],
     },
@@ -48,7 +48,7 @@ export const SENSOR_INFO = {
     water_temperature: {
         measures: "Temperature of the nutrient water around the roots.",
         sensor: "DS18B20 waterproof probe",
-        unit: "°C or °F. Change the unit in Appearance.",
+        unit: "°C or °F. Change it above the cards or in Appearance.",
         notes: [],
     },
 };
