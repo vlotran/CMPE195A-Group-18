@@ -13,7 +13,6 @@ import "../styles/actuatorControls.css";
  *   [icon] Grow light              Off  [switch]
  *          [ ] Daily schedule   Start --:--   End --:--
  *   Automatic control                     [switch]
- *   ● Fan on   ○ Humidifier off          (only while automatic control is on)
  *
  * Each device is ONE switch (was an ON/OFF badge plus ON and OFF buttons).
  * Dividers reuse .dashboard-section-divider so they match the section titles.
@@ -233,20 +232,6 @@ function ActuatorControls({
                                     ? "Fan and humidifier follow your profile's temperature and humidity ranges. Switching either one by hand turns this off."
                                     : "Let the fan and humidifier follow your profile's temperature and humidity ranges."}
                         </span>
-                        {/* NEW: what automatic control is doing right now */}
-                        {automaticOn && (
-                            <div className="automatic-status" aria-label="Automatic control status">
-                                {ACTUATORS.map(({ id, label }) => {
-                                    const on = Boolean(state?.[`${id}_on`]);
-                                    return (
-                                        <span key={id} className={`automatic-status-item ${on ? "on" : ""}`}>
-                                            <span className="automatic-status-dot" aria-hidden="true" />
-                                            {label} {on ? "on" : "off"}
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        )}
                     </div>
                     <Switch
                         checked={automaticOn}
