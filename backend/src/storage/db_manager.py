@@ -31,6 +31,8 @@ ADDED_COLUMNS = [
     ("alerts", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
     # NEW: "deleting" an alert hides it from the user but keeps the row as history
     ("alerts", "is_dismissed", "BOOLEAN NOT NULL DEFAULT 0"),
+    # NEW: dosing access. Existing users start locked (0)
+    ("users", "dosing_unlocked", "BOOLEAN NOT NULL DEFAULT 0"),
 ]
 
 # login: the config table from before accounts existed is kept under this
@@ -641,7 +643,8 @@ class DatabaseManager:
         """
         async with aiosqlite.connect(self.db_path) as db:
             for table in ("alerts", "threshold_configurations", "sessions",
-                            "password_reset_codes", "email_change_codes"):
+                            "password_reset_codes", "email_change_codes",
+                            "dosing_access_codes"):
                 await db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
             cursor = await db.execute("DELETE FROM users WHERE id = ?", (user_id,)) 
 
@@ -775,8 +778,68 @@ class DatabaseManager:
             await db.commit()
             return True
 
+    # DOSING ACCESS CODES
+
+    async def save_dosing_code(self, user_id: int, code_hash: str, ttl_minutes: int) -> None:
+        """Store the user's dosing code, replacing any earlier one (only the newest works)"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT OR REPLACE INTO dosing_access_codes
+                    (user_id, code_hash, attempts, expires_at, created_at)
+                VALUES (?, ?, 0, datetime('now', ?), datetime('now'))
+                """,
+                (user_id, code_hash, f"+{int(ttl_minutes * 60)} seconds"),
+            )
+            await db.commit()
+
+    async def get_dosing_code(self, user_id: int) -> Optional[Dict]:
+        """The user's current code, or None. Adds is_valid and age_seconds (like reset codes)."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                """
+                SELECT code_hash, attempts,
+                        expires_at > datetime('now') AS is_valid,
+                       (julianday('now') - julianday(created_at)) * 86400 AS age_seconds
+                FROM dosing_access_codes WHERE user_id = ?
+                """,
+                (user_id,),
+            )
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+    async def add_dosing_code_attempt(self, user_id: int) -> None:
+        """Count one wrong guess."""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE dosing_access_codes SET attempts = attempts + 1 WHERE user_id = ?",
+                (user_id,),
+            )
+            await db.commit()
+
+    async def delete_dosing_code(self, user_id: int) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM dosing_access_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
+
+    async def is_dosing_unlocked(self, user_id: int) -> bool:
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(
+                "SELECT dosing_unlocked FROM users WHERE id = ?", (user_id,)
+            )
+            row = await cursor.fetchone()
+            return bool(row and row[0])
+
+    async def unlock_dosing(self, user_id: int) -> None:
+        """Correct code: unlock the user and use up the code, in one transaction"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("UPDATE users SET dosing_unlocked = 1 WHERE id = ?", (user_id,))
+            await db.execute("DELETE FROM dosing_access_codes WHERE user_id = ?", (user_id,))
+            await db.commit()
+
     async def delete_session(self, token_hash: str) -> None:
-        """Logout: the token stops working immediately."""
+        """Logout: the token stops working immediately"""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
             await db.commit()
