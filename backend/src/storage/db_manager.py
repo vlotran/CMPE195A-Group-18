@@ -222,6 +222,16 @@ class DatabaseManager:
             )
             return [dict(row) for row in await cursor.fetchall()]
 
+    async def get_doses_last_24h(self) -> List[Dict]:
+        """Every dose from the last 24 h, newest first (the dashboard's dose list)."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                "SELECT * FROM dose_log WHERE created_at >= datetime('now', '-1 day') "
+                "ORDER BY id DESC"
+            )
+            return [dict(row) for row in await cursor.fetchall()]
+
     async def get_nutrient_doses(self) -> List[Dict]:
         """Base A / Base B doses from the last 24 h, newest first (for keeping them even)."""
         async with aiosqlite.connect(self.db_path) as db:

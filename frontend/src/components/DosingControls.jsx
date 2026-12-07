@@ -384,9 +384,14 @@ function DosingControls() {
 
                     {state?.recent?.length > 0 && (
                         <div className="dosing-recent">
-                            <h3>Recent doses</h3>
-                            <ul>
-                                {state.recent.slice(0, 5).map((d) => (
+                            <h3>Doses in the last 24 h</h3>
+                            {/* 24 h totals per pump, from the same dose log */}
+                            <p className="dosing-recent-totals">
+                                {pumps.map((p) => `${p.label} ${fmt(p.daily_ml)} mL`).join(" · ")}
+                            </p>
+                            {/* About five rows show; the rest scroll inside the box */}
+                            <ul className="dosing-recent-list" tabIndex={0} aria-label="Doses in the last 24 hours">
+                                {state.recent.map((d) => (
                                     <li key={d.dose_id} className={`dose-${d.status}`}>
                                         <time dateTime={d.created_at}>{formatDateTime(d.created_at)}</time>
                                         <span>{PUMP_LABEL[d.pump] ?? d.pump}</span>

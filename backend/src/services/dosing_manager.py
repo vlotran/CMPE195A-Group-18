@@ -165,7 +165,7 @@ class DosingManager:
             "targets": targets,
             "pumps": pumps,
             "nutrient_imbalance": await self._nutrient_imbalance(),
-            "recent": await db_manager.get_recent_doses(8),
+            "recent": await db_manager.get_doses_last_24h(),
         }
 
     @property
