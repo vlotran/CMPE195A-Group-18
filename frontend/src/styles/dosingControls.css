@@ -185,6 +185,20 @@
     list-style: none;
 }
 
+/* Last 24 h of doses: about five rows tall, the rest scroll */
+.dosing-recent-list {
+    max-height: 8.6rem;      /* ~5 rows of 0.82rem text plus padding */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.dosing-recent-totals {
+    margin: 0 0 6px;
+    font-size: 0.78rem;
+    color: rgba(var(--fg-rgb), 0.55);
+}
+
 .dosing-recent li {
     display: grid;
     grid-template-columns: 1.4fr 1fr 0.8fr 0.8fr 0.9fr;

@@ -6,6 +6,8 @@ with "started" and "dosed" (or "rejected") the way the board does.
 
 import asyncio
 
+import aiosqlite
+
 import pytest
 import pytest_asyncio
 
@@ -470,3 +472,18 @@ async def test_balance_now_refuses_while_a_dose_is_running(setup):
         await manager.balance_now(user_id)
     await settle(manager)
     assert link.doses() == [("nutrient_b", 2.0)]
+
+
+@pytest.mark.asyncio
+async def test_state_lists_every_dose_from_the_last_24_hours(setup):
+    manager, _link, user_id, _profile = setup
+    for i in range(12):
+        await db_manager.log_dose({"dose_id": f"d{i}", "pump": "ph_down",
+                                   "requested_ml": 1.0, "source": "manual"})
+    async with aiosqlite.connect(db_manager.db_path) as db:   # one dose from 2 days ago
+        await db.execute("UPDATE dose_log SET created_at = datetime('now', '-2 day') "
+                         "WHERE dose_id = 'd0'")
+        await db.commit()
+
+    recent = (await manager.get_state(user_id))["recent"]
+    assert [d["dose_id"] for d in recent] == [f"d{i}" for i in range(11, 0, -1)]
