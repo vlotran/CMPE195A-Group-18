@@ -275,6 +275,19 @@ CREATE TABLE IF NOT EXISTS dose_log (
 CREATE INDEX IF NOT EXISTS idx_dose_log_created
 ON dose_log(created_at DESC);
 
+-- What each automatic dose that worked did to the reading (after mixing),
+-- so later doses can be sized to the gap. ml is per pump.
+CREATE TABLE IF NOT EXISTS dose_response (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    ml REAL NOT NULL,
+    before REAL NOT NULL,
+    after REAL NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    CHECK(action IN ('nutrients', 'ph_down', 'ph_up'))
+);
+
 
 -- DEFAULT CONFIGURATIONS (templates)
 -- CHANGED (login): these rows have user_id NULL, so they are templates.

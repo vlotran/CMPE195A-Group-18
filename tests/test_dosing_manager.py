@@ -552,3 +552,40 @@ async def test_unevenness_older_than_the_window_is_left_alone(setup):
     await settle(manager)
 
     assert link.doses() == []
+
+
+
+@pytest.mark.asyncio
+async def test_a_working_dose_is_remembered(setup):
+    manager, link, user_id, profile = setup
+    ph, _tds = in_range(profile)
+    low = profile["tds_min"] - 100
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, low))
+    await settle(manager)
+    await manager.evaluate(water(ph, low + 40))      # the dose raised TDS by 40 ppm
+
+    rows = await db_manager.get_dose_responses("nutrients")
+    assert [(r["ml"], r["before"], r["after"]) for r in rows] == [
+        (settings.dosing_nutrient_step_ml, low, low + 40)]
+
+
+@pytest.mark.asyncio
+async def test_learned_effect_sizes_a_big_gap_larger(setup):
+    manager, link, user_id, profile = setup
+    ph, _tds = in_range(profile)
+    for _ in range(3):                                # 2 mL raised TDS 20 ppm each time
+        await db_manager.add_dose_response("nutrients", 2.0, 400, 420)
+    middle = (profile["tds_min"] + profile["tds_max"]) / 2
+    tds = middle - 100                               # half of 100 ppm at 10 ppm/mL = 5 mL
+    tds = min(tds, profile["tds_min"] - 1)
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    expected = round(min(max(0.5 * (middle - tds) / 10.0, settings.dosing_nutrient_step_ml / 2),
+                         settings.dosing_nutrient_max_step_ml), 1)
+    assert link.doses() == [("nutrient_a", expected), ("nutrient_b", expected)]
+    assert expected > settings.dosing_nutrient_step_ml
