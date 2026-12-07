@@ -8,6 +8,13 @@
 ## Project Description
 Small hydroponic growers have to check pH, temperature and humidity by hand, and problems often go unnoticed until plants are damaged. Our system uses a Raspberry Pi 5 with a live camera and sensors to read garden data every 30 seconds, stores the readings, and shows them on a browser dashboard. It evaluates readings against each signed-in user's active profile and shows alerts. Users can manually control the fan, humidifier and grow light, schedule the grow light, or enable profile-based on/off temperature and humidity control.
 
+## Live Dashboard
+**[https://g18-smart-hydroponic-garden-system.vercel.app](https://g18-smart-hydroponic-garden-system.vercel.app)**
+
+The dashboard is hosted on Vercel at a public URL, so it opens from any browser or phone without running anything locally. It talks to the backend on the Raspberry Pi through the Pi's ngrok URL, so the readings, camera, actuators and dosing are live from the real garden. Create an account on the sign-in page to use it.
+
+![LandingPage](docs/screenshots/LandingPageScreenshot.png)
+
 ## Prototype Scope
 **Works end to end now:**
 - Sensors -> Raspberry Pi -> FastAPI -> SQLite -> React dashboard
@@ -16,7 +23,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 
 - Live camera view of the plants on the dashboard (Arducam V3 camera)
 
-- User accounts: create account, sign in with 6-hour session, log out
+- User accounts: create account, sign in with 6-hour session, log out, reset a forgotten password and change email (by emailed code)
 
 - Per-user threshold profiles: every account starts with 10 example profiles (Lettuce, Tomato, Basil) and user can add, edit, delete and activate them on their own
 
@@ -33,9 +40,6 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - CI on every push (GitHub Actions): tests, lint and build on every push; every green commit on main is deployed to the Pi automatically, with a database backup and automatic rollback if the backend doesn't come back healthy
 
 **Incomplete:**
-- Password reset ("Forgot password?") is not implemented
-- The frontend runs locally and reaches the Pi through ngrok; it is not hosted at a public URL yet.
-- The pH sensor still uses simulated data on the Pi; BME280 and BME680 readings are live.
 - Automatic actuator control and physical relay outputs require Pi hardware and are disabled by default; mock mode cannot verify physical switching.
 - Dosing is off by default (`DOSING_ENABLED`) and needs Mosquitto on the Pi plus the ESP32 board; automatic dosing refuses to run on mock sensors.
 
@@ -52,7 +56,7 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - **Networking**: the ngrok agent runs on the Pi and opens an outbound tunnel to ngrok, which gives the backend a public HTTPS URL and forwards each request to localhost:8000. The Pi needs no port forwarding or public IP, so it works behind the school or home network.
 - **Deployment:** a self-hosted GitHub runner on the Pi pulls each green commit on `main`, backs up the database, restarts the `hydroponic` systemd service and rolls back if the health check fails ([docs/CI_CD.md](docs/CI_CD.md)).
 - **Database:** SQLite (`data/hydroponic.db`) with tables for readings, users, sessions, profiles and alerts. Older databases are upgraded automatically on startup.
-- **Frontend:** React + Vite. It calls the backend through `VITE_API_BASE_URL: localhost:8000` during development, or the Pi's ngrok URL.
+- **Frontend:** React + Vite, hosted on Vercel at [g18-smart-hydroponic-garden-system.vercel.app](https://g18-smart-hydroponic-garden-system.vercel.app). Vercel builds the `frontend` folder from `main` and redeploys on every merge, with `VITE_API_BASE_URL` set to the Pi's ngrok URL. The backend's `ALLOWED_ORIGINS` includes that address so the browser may call it. For development it can still run locally against `localhost:8000`.
 - **Actuators:** authenticated dashboard controls switch the fan (GPIO16 / SSR CH1), humidifier (GPIO20 / mechanical IN2) and grow light (GPIO21 / mechanical IN1). GPIO12 / SSR CH2 is unused. Users can set a daily grow-light schedule. Optional automatic control switches the fan and humidifier using profile-range hysteresis; it requires real sensors and `ACTUATOR_HARDWARE_ENABLED=True`, which defaults to false.
 - **Dosing:** the backend's dosing manager decides doses and sends them to the ESP32 dosing board over MQTT (Mosquitto on the Pi). The board times each pump run and enforces its own per-dose, 24 h and one-pump-at-a-time limits. Every dose is logged in the `dose_log` table.
 - **Control behavior:** manual controls are user-operated. When automatic temperature/humidity control is explicitly enabled, sensor readings can switch the fan and humidifier on or off; it is not a variable-speed or PID controller.
@@ -119,7 +123,9 @@ Small hydroponic growers have to check pH, temperature and humidity by hand, and
 - `VITE_API_BASE_URL`: Backend URL: the local backend (for mock sensor data) or the Pi's ngrok URL (for live sensor data)
 
 ## Running the Prototype
-Start the backend **from the repo root** (the database path is relative to it):
+**Hosted:** open [https://g18-smart-hydroponic-garden-system.vercel.app](https://g18-smart-hydroponic-garden-system.vercel.app), click **Get Started -> Create account**, then sign in. Nothing needs to run locally; the backend is the Pi's `hydroponic` service.
+
+**Locally** (for development or mock data), start the backend **from the repo root** (the database path is relative to it):
 ```bash
 python -m backend.src.main
 ```
@@ -161,9 +167,7 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 [CMPE 195B Implementation 2: Prototype - YouTube](https://www.youtube.com/watch?v=x4Ds_oYojNE)
 
 - Frontend:
-   + Landing Page:
-
-   ![LandingPage](docs/screenshots/LandingPageScreenshot.png)
+   + Landing Page: shown under [Live Dashboard](#live-dashboard)
 
    ![SignIn](docs/screenshots/SignInScreenshot.png)
    
@@ -189,13 +193,10 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 - **Auth:** scrypt password hashing and session tokens (Python standard library)
 - **Hardware:** Raspberry Pi 5; BME280, BME680, Atlas Scientific EZO-pH, analog TDS/EC board + ADS1115, DS18B20; Arducam V3 camera
 - **Hardware libraries:** Adafruit CircuitPython (BME280/BME680), smbus2 (EZO-pH, ADS1115), Linux 1-Wire driver (DS18B20), Picamera2 (camera)
-- **Networking:** ngrok
+- **Hosting / networking:** Vercel (frontend), ngrok (backend tunnel from the Pi)
 - **Testing / CI/CD:** pytest, ESLint, GitHub Actions, self-hosted runner + systemd on the Pi
 
 ## What's Next
-- Deploy and host the frontend at a public URL
-- Connect and calibrate the pH sensor so water pH readings are live on the Pi
 - Run dosing through a full growing cycle and add a water-level sensor
 - Consider push notifications for Warning and Danger alerts
-- Add email integration and password reset
 - Refine the dashboard typography and resolve the remaining font asset warnings
