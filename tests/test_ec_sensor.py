@@ -78,6 +78,7 @@ CREATE TABLE sensor_readings (
 """
 
 
+@pytest.mark.integration   # real SQLite database, no fixture to detect it by
 def test_old_database_is_migrated_to_accept_ec(tmp_path, monkeypatch):
     aiosqlite = pytest.importorskip("aiosqlite")
     from backend.src.storage.db_manager import DatabaseManager
@@ -130,6 +131,7 @@ VALUES (1, 'Tomato', 5.5, 6.5, 20, 27, 60, 80),
 """
 
 
+@pytest.mark.integration   # real SQLite database, no fixture to detect it by
 def test_existing_profiles_get_water_ranges(tmp_path):
     pytest.importorskip("aiosqlite")
     from backend.src.storage.db_manager import DatabaseManager

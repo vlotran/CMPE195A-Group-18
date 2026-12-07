@@ -179,6 +179,7 @@ async def _count_codes():
         return (await cursor.fetchone())[0]
 
 
+@pytest.mark.integration   # real SQLite database, no fixture to detect it by
 def test_old_database_gets_the_new_column(tmp_path):
     """A DB made before this change (no users.dosing_unlocked) is upgraded on start."""
     import sqlite3
