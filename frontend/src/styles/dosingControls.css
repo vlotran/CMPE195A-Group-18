@@ -293,7 +293,7 @@
     white-space: nowrap;
 }
 
-/* Shown only while collapsed and Base B is short (same amber as .dosing-match) */
+/* Shown only while collapsed and Base A/B are uneven (same amber as .dosing-match) */
 .dosing-attention {
     display: block;
     width: 100%;

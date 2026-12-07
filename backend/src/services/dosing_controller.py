@@ -239,18 +239,22 @@ DELIVERED = {"done", "stopped"}
 UNCERTAIN = {"sent", "running", "no_reply"}
 
 
-def base_b_shortfall(rows: list[Mapping]) -> Optional[dict]:
-    """How much Base B is missing from the last nutrient pair, or None if matched.
+def nutrient_imbalance(rows: list[Mapping]) -> Optional[dict]:
+    """Which of Base A / Base B is behind, and by how much, or None if even.
 
-    Base A and Base B go in equal amounts and Base A always goes first, so
-    only Base B can come up short. `rows` are dose-log rows, newest first.
-    Returns {"ml", "certain", "dose_ids"}: certain=True when the board reported
-    exactly what it pumped (rejected or stopped), so the gap can be filled
-    without asking; dose_ids lists Base B doses nobody knows the outcome of.
+    Base A and Base B should go in equal amounts. `rows` are the Base A and
+    Base B dose-log rows from the last 24 h, newest first. Base B rows older
+    than the first Base A in the window are skipped: their Base A fell outside
+    it. Returns {"pump", "label", "ml", "certain", "dose_ids"} for the pump
+    that is behind. Doses nobody knows the outcome of count as nothing pumped:
+    on the side that is ahead that can only make the gap smaller than it
+    really is, so filling it stays safe; on the side that is behind they make
+    the gap uncertain (dose_ids lists them) and nothing should be added
+    without asking.
     """
-    a = next((r for r in rows if r["pump"] == "nutrient_a"), None)
-    if a is None or a["status"] not in DELIVERED:
-        return None
+    ordered = list(reversed(rows))
+    while ordered and ordered[0]["pump"] == "nutrient_b":
+        ordered.pop(0)
 
     def delivered(r) -> float:
         if r["status"] not in DELIVERED:
@@ -258,9 +262,46 @@ def base_b_shortfall(rows: list[Mapping]) -> Optional[dict]:
         value = r.get("delivered_ml")
         return float(value if value is not None else r["requested_ml"])
 
-    b_rows = [r for r in rows if r["pump"] == "nutrient_b" and r["id"] > a["id"]]
-    missing = round(delivered(a) - sum(delivered(r) for r in b_rows), 2)
-    if missing < 0.1:
+    totals = {"nutrient_a": 0.0, "nutrient_b": 0.0}
+    unknown: dict[str, list] = {"nutrient_a": [], "nutrient_b": []}
+    for r in ordered:
+        totals[r["pump"]] += delivered(r)
+        if r["status"] in UNCERTAIN:
+            unknown[r["pump"]].append(r["dose_id"])
+
+    gap = round(totals["nutrient_a"] - totals["nutrient_b"], 2)
+    if abs(gap) < 0.1:
         return None
-    unknown = [r["dose_id"] for r in b_rows if r["status"] in UNCERTAIN]
-    return {"ml": missing, "certain": not unknown, "dose_ids": unknown}
+    behind = "nutrient_b" if gap > 0 else "nutrient_a"
+    ids = unknown[behind]
+    return {"pump": behind, "label": PUMPS[behind]["label"], "ml": abs(gap),
+            "certain": not ids, "dose_ids": ids}
+
+
+def board_outcome(row: Mapping, board: Optional[Mapping]) -> Optional[tuple[str, float]]:
+    """What the board's own 24 h total says about a dose whose result never arrived.
+
+    The ESP32 adds every dose it pumps to a per-pump total that survives
+    reboots, and reports it in each status message. Comparing that total with
+    the one recorded when the dose was sent shows how much actually went in.
+    Returns (status, delivered_ml), or None when the totals can't be compared:
+    nothing was recorded, the status is from before the dose, the pump is
+    running, or the total went down (24 h reset) or rose by more than the dose.
+    """
+    before = row.get("board_ml_before")
+    uptime_before = row.get("board_uptime_before")
+    board = board or {}
+    now_ml = ((board.get("pumps") or {}).get(row["pump"]) or {}).get("daily_ml")
+    uptime_now = board.get("uptime_s")
+    if None in (before, uptime_before, now_ml, uptime_now):
+        return None
+    if (board.get("pumping") or "none") != "none":
+        return None
+    if float(uptime_now) == float(uptime_before):
+        return None     # still the status from when the dose was sent
+    requested = float(row["requested_ml"])
+    change = round(float(now_ml) - float(before), 2)
+    if change < -0.05 or change > requested + 0.1:
+        return None
+    delivered = round(max(0.0, min(change, requested)), 2)
+    return ("done" if delivered >= requested - 0.1 else "stopped"), delivered

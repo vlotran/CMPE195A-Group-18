@@ -33,6 +33,9 @@ ADDED_COLUMNS = [
     ("alerts", "is_dismissed", "BOOLEAN NOT NULL DEFAULT 0"),
     # NEW: dosing access. Existing users start locked (0)
     ("users", "dosing_unlocked", "BOOLEAN NOT NULL DEFAULT 0"),
+    # NEW: board totals at send time, to settle doses whose result never arrived
+    ("dose_log", "board_ml_before", "REAL"),
+    ("dose_log", "board_uptime_before", "REAL"),
 ]
 
 # login: the config table from before accounts existed is kept under this
@@ -180,13 +183,14 @@ class DatabaseManager:
                 """
                 INSERT INTO dose_log
                 (dose_id, pump, requested_ml, source, user_id, status, reason,
-                    ph_before, tds_before)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ph_before, tds_before, board_ml_before, board_uptime_before)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dose["dose_id"], dose["pump"], dose["requested_ml"],
                     dose["source"], dose.get("user_id"), dose.get("status", "sent"),
                     dose.get("reason"), dose.get("ph_before"), dose.get("tds_before"),
+                    dose.get("board_ml_before"), dose.get("board_uptime_before"),
                 ),
             )
             await db.commit()
@@ -218,14 +222,13 @@ class DatabaseManager:
             )
             return [dict(row) for row in await cursor.fetchall()]
 
-    async def get_nutrient_doses(self, limit: int = 20) -> List[Dict]:
-        """Latest Base A / Base B doses, newest first (for matching pairs)."""
+    async def get_nutrient_doses(self) -> List[Dict]:
+        """Base A / Base B doses from the last 24 h, newest first (for keeping them even)."""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute(
                 "SELECT * FROM dose_log WHERE pump IN ('nutrient_a', 'nutrient_b') "
-                "ORDER BY id DESC LIMIT ?",
-                (limit,),
+                "AND created_at >= datetime('now', '-1 day') ORDER BY id DESC"
             )
             return [dict(row) for row in await cursor.fetchall()]
 

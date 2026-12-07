@@ -278,9 +278,14 @@ export async function setAutomaticDosing({ ph, nutrients }) {
     });
 }
 
-/** The user checked that Base B went in although the board never confirmed it */
-export async function confirmBaseBAdded() {
-    return fetchJSON("/api/dosing/base-b-added", { method: "POST" });
+/** The user checked that Base A / Base B went in although the board never confirmed it */
+export async function confirmNutrientAdded() {
+    return fetchJSON("/api/dosing/nutrient-added", { method: "POST" });
+}
+
+/** Add whichever of Base A / Base B is behind; the Pi works out the amount */
+export async function balanceNutrients() {
+    return fetchJSON("/api/dosing/balance", { method: "POST" });
 }
 
 export async function resetDosingShutoff() {

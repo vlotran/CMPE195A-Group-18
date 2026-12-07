@@ -260,6 +260,10 @@ CREATE TABLE IF NOT EXISTS dose_log (
     reason TEXT,
     ph_before REAL,
     tds_before REAL,
+    -- The board's own 24 h total for this pump, and its uptime, when the dose
+    -- was sent. Settles a dose whose result never arrived (see board_outcome)
+    board_ml_before REAL,
+    board_uptime_before REAL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     finished_at DATETIME,
 

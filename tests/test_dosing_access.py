@@ -78,7 +78,8 @@ def test_new_user_is_locked(client):
     ("post", "/api/dosing/dose", DOSE),
     ("post", "/api/dosing/stop", None),
     ("put", "/api/dosing/automatic", {"ph": True, "nutrients": False}),
-    ("post", "/api/dosing/base-b-added", None),
+    ("post", "/api/dosing/nutrient-added", None),
+    ("post", "/api/dosing/balance", None),
     ("post", "/api/dosing/reset", None),
 ])
 def test_every_action_is_refused_while_locked(client, method, path, body):

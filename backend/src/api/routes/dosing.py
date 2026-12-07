@@ -174,11 +174,21 @@ async def set_automatic(request: AutomaticRequest, user: dict = Depends(require_
     return await _state(user)
 
 
-@router.post("/base-b-added")
-async def confirm_base_b_added(user: dict = Depends(require_dosing_access)):
-    """The user checked that Base B went in although the board never confirmed it."""
+@router.post("/nutrient-added")
+async def confirm_nutrient_added(user: dict = Depends(require_dosing_access)):
+    """The user checked that Base A / Base B went in although the board never confirmed it."""
     try:
-        await dosing_manager.confirm_base_b_added()
+        await dosing_manager.confirm_nutrient_added()
+    except Exception as exc:
+        _raise(exc)
+    return await _state(user)
+
+
+@router.post("/balance")
+async def balance(user: dict = Depends(require_dosing_access)):
+    """Add whichever of Base A / Base B is behind. The amount is worked out on the Pi."""
+    try:
+        await dosing_manager.balance_now(user["id"])
     except Exception as exc:
         _raise(exc)
     return await _state(user)
