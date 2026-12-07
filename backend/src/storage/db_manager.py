@@ -38,6 +38,26 @@ ADDED_COLUMNS = [
     ("dose_log", "board_uptime_before", "REAL"),
 ]
 
+# Base A / Base B doses for get_nutrient_doses (see its docstring)
+NUTRIENT_DOSES_SQL = """
+    WITH win AS (
+        SELECT MIN(id) AS first_id FROM dose_log
+        WHERE pump IN ('nutrient_a', 'nutrient_b')
+          AND created_at >= datetime('now', '-1 day')
+    ),
+    reach AS (
+        SELECT MAX(d.id) AS a_id FROM dose_log d, win
+        WHERE d.pump = 'nutrient_a'
+          AND d.id < win.first_id
+          AND d.created_at >= datetime('now', '-7 day')
+          AND (SELECT pump FROM dose_log WHERE id = win.first_id) = 'nutrient_b'
+    )
+    SELECT * FROM dose_log
+    WHERE pump IN ('nutrient_a', 'nutrient_b')
+      AND id >= COALESCE((SELECT a_id FROM reach), (SELECT first_id FROM win))
+    ORDER BY id DESC
+"""
+
 # login: the config table from before accounts existed is kept under this
 # name instead of being deleted, so no profile anyone made is lost.
 LEGACY_CONFIG_TABLE = "threshold_configurations_legacy"
@@ -233,13 +253,16 @@ class DatabaseManager:
             return [dict(row) for row in await cursor.fetchall()]
 
     async def get_nutrient_doses(self) -> List[Dict]:
-        """Base A / Base B doses from the last 24 h, newest first (for keeping them even)."""
+        """Base A / Base B doses for keeping them even, newest first.
+
+        The last 24 h, except when that window starts with Base B: then it
+        reaches back to the last Base A before it (up to 7 days), so a pair
+        split by the 24 h edge stays whole and a Base B whose Base A is older
+        than a day still counts.
+        """
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
-            cursor = await db.execute(
-                "SELECT * FROM dose_log WHERE pump IN ('nutrient_a', 'nutrient_b') "
-                "AND created_at >= datetime('now', '-1 day') ORDER BY id DESC"
-            )
+            cursor = await db.execute(NUTRIENT_DOSES_SQL)
             return [dict(row) for row in await cursor.fetchall()]
 
     async def confirm_doses_added(self, dose_ids: List[str]) -> None:

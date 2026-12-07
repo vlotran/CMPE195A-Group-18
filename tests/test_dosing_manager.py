@@ -495,3 +495,60 @@ async def test_state_lists_every_dose_from_the_last_24_hours(setup):
 
     recent = (await manager.get_state(user_id))["recent"]
     assert [d["dose_id"] for d in recent] == [f"d{i}" for i in range(11, 0, -1)]
+
+
+async def age_doses(hours_by_id):
+    """Move doses back in time: {dose_id: hours ago}."""
+    async with aiosqlite.connect(db_manager.db_path) as db:
+        for dose_id, hours in hours_by_id.items():
+            await db.execute("UPDATE dose_log SET created_at = datetime('now', ?) WHERE dose_id = ?",
+                             (f"-{hours} hours", dose_id))
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_extra_base_b_counts_against_a_base_a_older_than_a_day(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_doses(("a1", "nutrient_a", 2.0))
+    await db_manager.log_dose({"dose_id": "b1", "pump": "nutrient_b",
+                               "requested_ml": 2.0, "source": "auto"})
+    await db_manager.update_dose("b1", "no_reply")
+    await log_doses(("b2", "nutrient_b", 2.0), ("b3", "nutrient_b", 2.0))
+    await age_doses({"a1": 30, "b1": 30})
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == [("nutrient_a", 2.0)]
+
+
+@pytest.mark.asyncio
+async def test_pair_split_by_the_24_hour_edge_stays_even(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_doses(("a1", "nutrient_a", 2.0), ("b1", "nutrient_b", 2.0))
+    await age_doses({"a1": 24.5, "b1": 23.5})
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == []
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
+
+
+@pytest.mark.asyncio
+async def test_unevenness_older_than_the_window_is_left_alone(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_doses(("b0", "nutrient_b", 2.0),
+                    ("a1", "nutrient_a", 2.0), ("b1", "nutrient_b", 2.0))
+    await age_doses({"b0": 48})            # window starts with Base A, so b0 isn't counted
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == []

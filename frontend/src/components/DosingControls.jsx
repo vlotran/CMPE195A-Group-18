@@ -51,7 +51,16 @@ const MANUAL = [
     { id: "ph_down", label: "pH Down", defaultMl: 1, pumps: ["ph_down"] },
     { id: "ph_up", label: "pH Up", defaultMl: 1, pumps: ["ph_up"] },
     { id: "nutrients", label: "Base A + B", defaultMl: 2, pumps: ["nutrient_a", "nutrient_b"] },
+    // Only for evening out Base A after extra Base B; normally use "Base A + B"
+    {
+        id: "nutrient_a", label: "Base A only", defaultMl: 2, pumps: ["nutrient_a"],
+        note: "Only to even out Base A. Base A and Base B should always go in together.",
+    },
 ];
+
+const BASE_A_ONLY_WARNING =
+    "Base A and Base B should always be added together in equal amounts. " +
+    "Use Base A on its own only to even it out after extra Base B.";
 
 const STATUS_LABEL = {
     sent: "Sent",
@@ -102,6 +111,7 @@ function ManualRow({ row, pumps, disabled, onDose }) {
             <span className="dosing-manual-name">
                 <strong>{row.label}</strong>
                 <small>{fmt(today)} mL in 24 h</small>
+                {row.note && <small className="dosing-manual-note">{row.note}</small>}
             </span>
             <label className="dosing-ml">
                 <input
@@ -153,7 +163,7 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
-    // Base A / Base B gap over the last 24 h (backend sends null while a dose is running)
+    // Base A / Base B gap (backend sends null while a dose is running)
     const gap = state?.nutrient_imbalance ?? null;
     const gapOther = gap?.pump === "nutrient_a" ? "Base B" : "Base A";
 
@@ -169,7 +179,9 @@ function DosingControls() {
             : `${ml} mL of ${row.label}`;
         setConfirm({
             title: "Dose the reservoir?",
-            message: `This adds ${what} to the reservoir.`,
+            message: row.id === "nutrient_a"
+                ? `This adds ${what} to the reservoir. ${BASE_A_ONLY_WARNING}`
+                : `This adds ${what} to the reservoir.`,
             label: "Dose",
             run: () => dose(row.id, ml),
         });
@@ -342,7 +354,7 @@ function DosingControls() {
                                 <div className="dosing-match" role="status">
                                     {gap.certain ? (
                                         <p className="dosing-note">
-                                            {gap.label} is {gap.ml} mL behind {gapOther} over the last 24 h.
+                                            {gap.label} is {gap.ml} mL behind {gapOther}.
                                             {auto.nutrients
                                                 ? " Automatic dosing will even them out at its next check."
                                                 : " Add it so the two stay equal."}
