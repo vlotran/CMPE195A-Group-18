@@ -7,7 +7,9 @@ import react from '@vitejs/plugin-react'
 // other VITE_* variable shows up (from frontend/.env or from Vercel's
 // Environment Variables), so a secret can't be shipped to the browser by accident.
 // Backend secrets (SMTP_PASSWORD, MQTT_PASSWORD, ...) belong in the Pi's .env only.
-const ALLOWED_PUBLIC_VARS = ['VITE_API_BASE_URL']
+// VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG is injected by Vercel for its own
+// analytics scripts on every build; it is not ours and not a secret.
+const ALLOWED_PUBLIC_VARS = ['VITE_API_BASE_URL', 'VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG']
 
 function checkPublicEnv(env) {
   const extra = Object.keys(env).filter((name) => !ALLOWED_PUBLIC_VARS.includes(name))
