@@ -24,6 +24,7 @@ class FakeLink:
         self.status = {"enabled": True, "pumps": {}}
         self.sent = []
         self.reject = reject          # reason string -> reject every dose
+        self.hold = False             # True -> accept doses but never answer (pump "running")
         self._on_event = None
 
     def start(self, on_event):
@@ -34,7 +35,9 @@ class FakeLink:
 
     def send(self, command):
         self.sent.append(command)
-        if command["cmd"] == "dose":
+        if command["cmd"] == "dose" and self.hold:
+            pass
+        elif command["cmd"] == "dose":
             loop = asyncio.get_running_loop()
             base = {"id": command["id"], "pump": command["pump"]}
             if self.reject or command["pump"] in self.reject_pumps:
@@ -467,10 +470,11 @@ async def test_balance_now_adds_exactly_the_gap_once(setup):
 async def test_balance_now_refuses_while_a_dose_is_running(setup):
     manager, link, user_id, _profile = setup
     await log_doses(("a1", "nutrient_a", 2.0))
+    link.hold = True                     # the board never answers, so the dose stays running
     await manager.balance_now(user_id)
     with pytest.raises(RuntimeError, match="already running"):
         await manager.balance_now(user_id)
-    await settle(manager)
+    await manager.stop_now()
     assert link.doses() == [("nutrient_b", 2.0)]
 
 
