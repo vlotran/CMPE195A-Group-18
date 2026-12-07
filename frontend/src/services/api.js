@@ -287,6 +287,22 @@ export async function resetDosingShutoff() {
     return fetchJSON("/api/dosing/reset", { method: "POST" });
 }
 
+// NEW: dosing access. Dosing is locked until an admin's code is entered.
+// Both return the dosing state (with its "access" object), like the actions above.
+
+/** "Get the code": the backend emails a 6-digit code to every admin */
+export async function requestDosingCode() {
+    return fetchJSON("/api/dosing/access/request", { method: "POST" });
+}
+
+/** The code an admin passed on; correct = dosing unlocked for this account */
+export async function verifyDosingCode(code) {
+    return fetchJSON("/api/dosing/access/verify", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+    });
+}
+
 // CAMERA
 export async function fetchCameraStatus() {
     return fetchJSON("/api/camera/status");
