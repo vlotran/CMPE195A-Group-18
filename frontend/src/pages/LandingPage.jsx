@@ -5,7 +5,7 @@ import { loginUser, registerUser } from "../services/api.js";
 
 import logoLight from "../assets/Logo_light.png";
 import logoDark from "../assets/Logo_dark.png";
-import hydroponicBg from "../assets/hydroponic-bg.png";
+import gardenCollage from "../assets/garden-collage.jpg";
 import darkModeIcon from "../assets/icons/darkmode.png";
 import lightModeIcon from "../assets/icons/lightmode.png";
 import { useTheme, DARK } from "../contexts/useTheme.js";
@@ -183,7 +183,10 @@ function LandingPage({ onLogin }) {
                 {/* Right side */}
                 <div className="landing-image-container">
                     <div className="landing-image-glow"></div>
-                    <HeroImage src={hydroponicBg} alt="Smart Hydroponic Garden" />
+                    <HeroImage
+                        src={gardenCollage}
+                        alt="The Smart Hydroponic Garden: the full system, the grow channels from above, the dosing station and the sensor panel"
+                    />
                 </div>
 
             </main>
