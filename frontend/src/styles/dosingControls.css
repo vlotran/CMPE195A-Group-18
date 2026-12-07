@@ -104,11 +104,6 @@
     font-size: 0.75rem;
 }
 
-/* Usage note under "Base A only" (amber, like the Base A/B notice) */
-.dosing-manual-name .dosing-manual-note {
-    color: rgb(240, 173, 78);
-}
-
 .dosing-now {
     margin: 0 0 12px;
     color: var(--accent);
