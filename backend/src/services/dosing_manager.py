@@ -26,9 +26,9 @@ from backend.src.services.dosing_controller import (
     Streaks,
     Targets,
     WaterReading,
-    base_b_shortfall,
     board_outcome,
     choose_action,
+    nutrient_imbalance,
     read_water,
 )
 from backend.src.services.dosing_link import DosingLink, MqttDosingLink
@@ -69,7 +69,7 @@ class DosingManager:
         self._status_text = "Automatic dosing is off"
         self._water = WaterReading(None, None, note="no readings yet")
         self._limit_alerted: set[str] = set()
-        self._base_b_alerted: set[str] = set()
+        self._unknown_alerted: set[str] = set()
 
     # lifecycle ---------------------------------------------------------
     @property
@@ -164,7 +164,7 @@ class DosingManager:
             "water": {"ph": self._water.ph, "tds": self._water.tds},
             "targets": targets,
             "pumps": pumps,
-            "base_b_shortfall": await self._base_b_shortfall(),
+            "nutrient_imbalance": await self._nutrient_imbalance(),
             "recent": await db_manager.get_recent_doses(8),
         }
 
@@ -309,32 +309,33 @@ class DosingManager:
         want_nutrients = state["auto_nutrients"]
         paused_note = ""
         if want_nutrients:
-            shortfall = await self._base_b_shortfall()
-            if shortfall and not shortfall["certain"] and await self._settle_base_b_from_board(shortfall):
-                shortfall = await self._base_b_shortfall()
-            if shortfall and shortfall["certain"]:
-                # The board reported exactly what went in, so fill the gap now
-                ml = min(shortfall["ml"], self._max_dose("nutrient_b"))
+            gap = await self._nutrient_imbalance()
+            if gap and not gap["certain"] and await self._settle_from_board(gap):
+                gap = await self._nutrient_imbalance()
+            if gap and gap["certain"]:
+                # Every dose's outcome is known, so even out Base A and Base B now
+                ml = min(gap["ml"], self._max_dose(gap["pump"]))
                 if not self._link.online:
-                    self._status_text = "Base B is short, but the dosing board is offline"
+                    self._status_text = f"{gap['label']} is behind, but the dosing board is offline"
                     return
-                if await self._over_auto_limit([("nutrient_b", ml)], state["auto_user_id"]):
+                if await self._over_auto_limit([(gap["pump"], ml)], state["auto_user_id"]):
                     return
-                self._status_text = f"Adding {ml:g} mL Base B to match Base A"
-                self._start_sequence([("nutrient_b", ml)], "auto", state["auto_user_id"])
+                other = "Base B" if gap["pump"] == "nutrient_a" else "Base A"
+                self._status_text = f"Adding {ml:g} mL {gap['label']} to match {other}"
+                self._start_sequence([(gap["pump"], ml)], "auto", state["auto_user_id"])
                 return
-            if shortfall:
-                # Unknown whether Base B went in: never guess, ask the user
+            if gap:
+                # Unknown whether the last dose went in: never guess, ask the user
                 want_nutrients = False
-                paused_note = "Nutrients paused until you check Base B. "
-                key = ",".join(shortfall["dose_ids"])
-                if key not in self._base_b_alerted:
-                    self._base_b_alerted.add(key)
+                paused_note = f"Nutrients paused until you check {gap['label']}. "
+                key = ",".join(gap["dose_ids"])
+                if key not in self._unknown_alerted:
+                    self._unknown_alerted.add(key)
                     await self._alert(
                         state["auto_user_id"], "warning",
-                        "Automatic nutrients paused: Base B may not have been added after "
-                        "Base A. Check whether the Base B bottle went down, then choose "
-                        "\"Base B was added\" or \"Add Base B now\" on the dashboard.",
+                        f"Automatic nutrients paused: {gap['label']} may not have been added "
+                        "(the dosing board never confirmed it). On the dashboard, choose "
+                        f"\"{gap['label']} was added\" or \"Add {gap['label']} now\".",
                     )
 
         self._streaks.update(water, targets)
@@ -395,44 +396,61 @@ class DosingManager:
         self._limit_alerted.clear()
         return False
 
-    async def _base_b_shortfall(self) -> Optional[dict]:
-        """Missing Base B from the last pair; None while a pair is still running."""
+    async def _nutrient_imbalance(self) -> Optional[dict]:
+        """Base A / Base B gap over the last 24 h; None while a dose is running."""
         if self._busy:
             return None
-        return base_b_shortfall(await db_manager.get_nutrient_doses())
+        return nutrient_imbalance(await db_manager.get_nutrient_doses())
 
-    async def _settle_base_b_from_board(self, shortfall: dict) -> bool:
-        """Use the board's Base B total to settle an unknown Base B dose.
+    async def _settle_from_board(self, gap: dict) -> bool:
+        """Use the board's own pump total to settle an unknown dose on the side that is behind.
 
-        Only for a single unknown dose that is still the latest Base B, so a
-        later Base B can't be mistaken for it. True if the dose log changed.
+        Only for a single unknown dose that is still that pump's latest dose,
+        so a later dose can't be mistaken for it. True if the dose log changed.
         """
-        if not (self._link and self._link.online) or len(shortfall["dose_ids"]) != 1:
+        if not (self._link and self._link.online) or len(gap["dose_ids"]) != 1:
             return False
         rows = await db_manager.get_nutrient_doses()
-        latest_b = next((r for r in rows if r["pump"] == "nutrient_b"), None)
-        if latest_b is None or latest_b["dose_id"] != shortfall["dose_ids"][0]:
+        latest = next((r for r in rows if r["pump"] == gap["pump"]), None)
+        if latest is None or latest["dose_id"] != gap["dose_ids"][0]:
             return False
-        outcome = board_outcome(latest_b, self._link.status)
+        outcome = board_outcome(latest, self._link.status)
         if outcome is None:
             return False
         status, delivered = outcome
         await db_manager.update_dose(
-            latest_b["dose_id"], status, delivered,
-            f"settled from the board's Base B total ({delivered:g} mL pumped)",
+            latest["dose_id"], status, delivered,
+            f"settled from the board's {gap['label']} total ({delivered:g} mL pumped)",
         )
-        logger.info(f"Base B dose {latest_b['dose_id']} settled from the board total: "
-                    f"{delivered:g} of {latest_b['requested_ml']:g} mL")
+        logger.info(f"{gap['label']} dose {latest['dose_id']} settled from the board total: "
+                    f"{delivered:g} of {latest['requested_ml']:g} mL")
         return True
 
-    async def confirm_base_b_added(self) -> None:
-        """A user saw the Base B bottle go down: record the unconfirmed Base B as added."""
+    async def confirm_nutrient_added(self) -> None:
+        """A user saw the bottle go down: record the unconfirmed dose(s) as added."""
         async with self._lock:
-            shortfall = await self._base_b_shortfall()
-            if shortfall is None or shortfall["certain"]:
-                raise RuntimeError("There is no unconfirmed Base B dose to mark as added.")
-            await db_manager.confirm_doses_added(shortfall["dose_ids"])
-            logger.info(f"Base B doses {shortfall['dose_ids']} confirmed as added by a user")
+            gap = await self._nutrient_imbalance()
+            if gap is None or gap["certain"]:
+                raise RuntimeError("There is no unconfirmed Base A or Base B dose to mark as added.")
+            await db_manager.confirm_doses_added(gap["dose_ids"])
+            logger.info(f"{gap['label']} doses {gap['dose_ids']} confirmed as added by a user")
+
+    async def balance_now(self, user_id: int) -> None:
+        """Add whichever of Base A / Base B is behind, by exactly the gap.
+
+        The gap is worked out here, at the moment of the request, so a second
+        click or a dashboard showing an old gap can't add the same amount twice.
+        """
+        async with self._lock:
+            state = await db_manager.get_dosing_state()
+            self._require_ready(state)
+            gap = await self._nutrient_imbalance()
+            if gap is None:
+                raise RuntimeError("Base A and Base B are already even, so nothing was added.")
+            ml = round(min(gap["ml"], self._max_dose(gap["pump"])), 2)
+            self._tracker.pending = None
+            self._streaks.reset()
+            self._start_sequence([(gap["pump"], ml)], "manual", user_id)
 
     # dose execution ----------------------------------------------------
     def _max_dose(self, pump: str) -> float:

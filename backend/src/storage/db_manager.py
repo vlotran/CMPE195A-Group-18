@@ -222,14 +222,13 @@ class DatabaseManager:
             )
             return [dict(row) for row in await cursor.fetchall()]
 
-    async def get_nutrient_doses(self, limit: int = 20) -> List[Dict]:
-        """Latest Base A / Base B doses, newest first (for matching pairs)."""
+    async def get_nutrient_doses(self) -> List[Dict]:
+        """Base A / Base B doses from the last 24 h, newest first (for keeping them even)."""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute(
                 "SELECT * FROM dose_log WHERE pump IN ('nutrient_a', 'nutrient_b') "
-                "ORDER BY id DESC LIMIT ?",
-                (limit,),
+                "AND created_at >= datetime('now', '-1 day') ORDER BY id DESC"
             )
             return [dict(row) for row in await cursor.fetchall()]
 

@@ -271,7 +271,7 @@ async def test_base_b_rejected_by_the_board_is_topped_up_automatically(setup):
     link.reject_pumps = {"nutrient_b"}
     await manager.manual_dose("nutrients", 2, user_id)
     await settle(manager)
-    assert (await manager.get_state(user_id))["base_b_shortfall"]["certain"] is True
+    assert (await manager.get_state(user_id))["nutrient_imbalance"]["certain"] is True
 
     link.reject_pumps = set()
     await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
@@ -279,7 +279,7 @@ async def test_base_b_rejected_by_the_board_is_topped_up_automatically(setup):
     await settle(manager)
 
     assert link.doses()[-1] == ("nutrient_b", 2)
-    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
 
 
 @pytest.mark.asyncio
@@ -294,18 +294,19 @@ async def test_unknown_base_b_pauses_nutrients_but_not_ph(setup):
     assert link.doses() == [("ph_down", settings.dosing_ph_step_ml)]   # no nutrients
     alerts = await db_manager.get_alerts(user_id)
     assert any("Base B may not have been added" in a["message"] for a in alerts)
-    shortfall = (await manager.get_state(user_id))["base_b_shortfall"]
-    assert shortfall == {"ml": 2.0, "certain": False, "dose_ids": ["nutrient_b-no_reply"]}
+    shortfall = (await manager.get_state(user_id))["nutrient_imbalance"]
+    assert shortfall == {"pump": "nutrient_b", "label": "Base B", "ml": 2.0,
+                         "certain": False, "dose_ids": ["nutrient_b-no_reply"]}
 
 
 @pytest.mark.asyncio
-async def test_confirming_base_b_resumes_nutrients(setup):
+async def test_confirming_the_unknown_dose_resumes_nutrients(setup):
     manager, link, user_id, profile = setup
     ph, _tds = in_range(profile)
     await log_pair(b_status="no_reply")
-    await manager.confirm_base_b_added()
+    await manager.confirm_nutrient_added()
 
-    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
     totals = await db_manager.get_daily_dose_totals()
     assert totals["nutrient_b"] == 2.0
 
@@ -320,7 +321,7 @@ async def test_confirming_base_b_resumes_nutrients(setup):
 async def test_confirm_needs_an_unconfirmed_base_b(setup):
     manager, _link, _user_id, _profile = setup
     with pytest.raises(RuntimeError):
-        await manager.confirm_base_b_added()
+        await manager.confirm_nutrient_added()
 
 
 async def log_pair_with_board(b_status="no_reply", ml=2.0, before=5.0, uptime=100):
@@ -351,7 +352,7 @@ async def test_board_total_shows_base_b_went_in(setup):
     await settle(manager)
 
     assert link.doses() == []            # nothing to top up
-    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
     alerts = await db_manager.get_alerts(user_id)
     assert not any("Base B may not have been added" in a["message"] for a in alerts)
     row = next(r for r in await db_manager.get_recent_doses() if r["dose_id"] == "b1")
@@ -370,7 +371,7 @@ async def test_board_total_shows_base_b_never_went_in(setup):
     await settle(manager)
 
     assert link.doses() == [("nutrient_b", 2.0)]
-    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
 
 
 @pytest.mark.asyncio
@@ -405,8 +406,9 @@ async def test_board_total_that_cant_be_compared_still_asks(setup, b_daily_ml, u
     await settle(manager)
 
     assert link.doses() == []
-    shortfall = (await manager.get_state(user_id))["base_b_shortfall"]
-    assert shortfall == {"ml": 2.0, "certain": False, "dose_ids": ["b1"]}
+    shortfall = (await manager.get_state(user_id))["nutrient_imbalance"]
+    assert shortfall == {"pump": "nutrient_b", "label": "Base B", "ml": 2.0,
+                         "certain": False, "dose_ids": ["b1"]}
 
 
 @pytest.mark.asyncio
@@ -421,3 +423,50 @@ async def test_doses_record_the_board_total_when_sent(setup):
     assert rows["nutrient_a"]["board_ml_before"] == 3.0
     assert rows["nutrient_b"]["board_ml_before"] == 4.0
     assert rows["nutrient_b"]["board_uptime_before"] == 250
+
+
+async def log_doses(*doses):
+    """Write finished doses: (dose_id, pump, ml)."""
+    for dose_id, pump, ml in doses:
+        await db_manager.log_dose({"dose_id": dose_id, "pump": pump,
+                                   "requested_ml": ml, "source": "manual"})
+        await db_manager.update_dose(dose_id, "done", ml)
+
+
+@pytest.mark.asyncio
+async def test_extra_base_b_is_evened_out_with_base_a(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_doses(("a1", "nutrient_a", 2.0), ("b1", "nutrient_b", 2.0), ("b2", "nutrient_b", 2.0))
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == [("nutrient_a", 2.0)]          # Base A only, no Base B
+    assert (await manager.get_state(user_id))["nutrient_imbalance"] is None
+
+
+@pytest.mark.asyncio
+async def test_balance_now_adds_exactly_the_gap_once(setup):
+    manager, link, user_id, _profile = setup
+    await log_doses(("a1", "nutrient_a", 2.0), ("b1", "nutrient_b", 2.0), ("b2", "nutrient_b", 2.0))
+
+    await manager.balance_now(user_id)
+    await settle(manager)
+    assert link.doses() == [("nutrient_a", 2.0)]
+
+    with pytest.raises(RuntimeError, match="already even"):
+        await manager.balance_now(user_id)                 # a second click adds nothing
+    assert link.doses() == [("nutrient_a", 2.0)]
+
+
+@pytest.mark.asyncio
+async def test_balance_now_refuses_while_a_dose_is_running(setup):
+    manager, link, user_id, _profile = setup
+    await log_doses(("a1", "nutrient_a", 2.0))
+    await manager.balance_now(user_id)
+    with pytest.raises(RuntimeError, match="already running"):
+        await manager.balance_now(user_id)
+    await settle(manager)
+    assert link.doses() == [("nutrient_b", 2.0)]

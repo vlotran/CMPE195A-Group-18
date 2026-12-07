@@ -4,12 +4,12 @@ import pytest
 
 from backend.src.services.dosing_controller import (
     NO_EFFECT_LIMIT,
-    base_b_shortfall,
     ResponseTracker,
     Streaks,
     Targets,
     choose_action,
     judge_response,
+    nutrient_imbalance,
     read_water,
 )
 
@@ -146,31 +146,55 @@ def dose(id, pump, status, ml=2.0, delivered=None):
             "requested_ml": ml, "delivered_ml": delivered}
 
 
-def test_matched_pair_has_no_shortfall():
+def gap(pump, ml, certain=True, ids=()):
+    label = {"nutrient_a": "Base A", "nutrient_b": "Base B"}[pump]
+    return {"pump": pump, "label": label, "ml": ml, "certain": certain, "dose_ids": list(ids)}
+
+
+def test_matched_pair_is_even():
     rows = [dose(2, "nutrient_b", "done", delivered=2), dose(1, "nutrient_a", "done", delivered=2)]
-    assert base_b_shortfall(rows) is None
+    assert nutrient_imbalance(rows) is None
 
 
-def test_rejected_base_b_is_a_certain_shortfall():
+def test_rejected_base_b_leaves_base_b_behind():
     rows = [dose(2, "nutrient_b", "rejected", delivered=0), dose(1, "nutrient_a", "done", delivered=2)]
-    assert base_b_shortfall(rows) == {"ml": 2.0, "certain": True, "dose_ids": []}
+    assert nutrient_imbalance(rows) == gap("nutrient_b", 2.0)
 
 
 def test_partly_stopped_base_b_counts_what_went_in():
     rows = [dose(2, "nutrient_b", "stopped", delivered=1.4), dose(1, "nutrient_a", "done", delivered=2)]
-    assert base_b_shortfall(rows)["ml"] == 0.6
+    assert nutrient_imbalance(rows)["ml"] == 0.6
 
 
 def test_base_b_with_no_reply_is_uncertain():
     rows = [dose(2, "nutrient_b", "no_reply"), dose(1, "nutrient_a", "done", delivered=2)]
-    assert base_b_shortfall(rows) == {"ml": 2.0, "certain": False, "dose_ids": ["d2"]}
+    assert nutrient_imbalance(rows) == gap("nutrient_b", 2.0, certain=False, ids=["d2"])
 
 
-def test_a_top_up_after_the_pair_closes_the_gap():
+def test_a_top_up_after_the_pair_evens_it_out():
     rows = [dose(3, "nutrient_b", "done", delivered=2), dose(2, "nutrient_b", "rejected", delivered=0),
             dose(1, "nutrient_a", "done", delivered=2)]
-    assert base_b_shortfall(rows) is None
+    assert nutrient_imbalance(rows) is None
 
 
 def test_failed_base_a_needs_no_matching():
-    assert base_b_shortfall([dose(1, "nutrient_a", "rejected", delivered=0)]) is None
+    assert nutrient_imbalance([dose(1, "nutrient_a", "rejected", delivered=0)]) is None
+
+
+def test_extra_base_b_leaves_base_a_behind():
+    rows = [dose(3, "nutrient_b", "done", delivered=2), dose(2, "nutrient_b", "done", delivered=2),
+            dose(1, "nutrient_a", "done", delivered=2)]
+    assert nutrient_imbalance(rows) == gap("nutrient_a", 2.0)
+
+
+def test_unknown_dose_on_the_side_ahead_still_allows_filling_the_gap():
+    # Base A is behind by at least 2 mL whether or not the unknown Base B went in
+    rows = [dose(4, "nutrient_b", "no_reply"), dose(3, "nutrient_b", "done", delivered=2),
+            dose(2, "nutrient_b", "done", delivered=2), dose(1, "nutrient_a", "done", delivered=2)]
+    assert nutrient_imbalance(rows) == gap("nutrient_a", 2.0)
+
+
+def test_base_b_whose_base_a_left_the_window_is_ignored():
+    rows = [dose(3, "nutrient_b", "done", delivered=2), dose(2, "nutrient_a", "done", delivered=2),
+            dose(1, "nutrient_b", "done", delivered=2)]
+    assert nutrient_imbalance(rows) is None

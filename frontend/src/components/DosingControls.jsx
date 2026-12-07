@@ -34,8 +34,8 @@ function loadOpen() {
  * Collapsible (NEW): click the "Dosing" title to hide or show the controls and
  * recent doses. The status pill, Stop button, shutoff warning and "Dosing ..."
  * line stay visible when collapsed, so a running dose can always be seen and
- * stopped. If Base B is short (the box that may pause automatic nutrients), a
- * notice also stays visible and opens the panel. The choice is remembered in
+ * stopped. If Base A and Base B are uneven (the box that may pause automatic
+ * nutrients), a notice also stays visible and opens the panel. The choice is remembered in
  * this browser.
  *
  * NEW (dosing access): while the account is locked (state.access.unlocked is
@@ -131,7 +131,7 @@ function ManualRow({ row, pumps, disabled, onDose }) {
 
 function DosingControls() {
     const {
-        state, error, busy, dose, stop, setAutomatic, reset, baseBAdded,
+        state, error, busy, dose, stop, setAutomatic, reset, nutrientAdded, balance,
         requestCode, verifyCode,
     } = useDosing();
     const [confirm, setConfirm] = useState(null);   // { title, message, label, run }
@@ -153,8 +153,9 @@ function DosingControls() {
     const pumps = state?.pumps ?? [];
     const autoOn = Boolean(auto.ph || auto.nutrients);
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
-    // Base B missing from the last pair (backend sends null while a pair is running)
-    const shortB = state?.base_b_shortfall ?? null;
+    // Base A / Base B gap over the last 24 h (backend sends null while a dose is running)
+    const gap = state?.nutrient_imbalance ?? null;
+    const gapOther = gap?.pump === "nutrient_a" ? "Base B" : "Base A";
 
     //locked until an admin's code is entered (admins are never locked)
     const access = state?.access;
@@ -269,11 +270,11 @@ function DosingControls() {
                         </p>
                     )}
 
-                    {/* Base B box is inside the collapsed part, but it can pause
+                    {/* Base A/B box is inside the collapsed part, but it can pause
                         automatic nutrients until answered, so say so here */}
-                    {!open && shortB && (
+                    {!open && gap && (
                         <button type="button" className="dosing-attention" onClick={toggleOpen}>
-                            Base B needs attention. Open Dosing to review.
+                            {gap.label} needs attention. Open Dosing to review.
                         </button>
                     )}
 
@@ -337,42 +338,42 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
-                            {shortB && (
+                            {gap && (
                                 <div className="dosing-match" role="status">
-                                    {shortB.certain ? (
+                                    {gap.certain ? (
                                         <p className="dosing-note">
-                                            Base B came up {shortB.ml} mL short after the last Base A.
+                                            {gap.label} is {gap.ml} mL behind {gapOther} over the last 24 h.
                                             {auto.nutrients
-                                                ? " Automatic dosing will add it at its next check."
+                                                ? " Automatic dosing will even them out at its next check."
                                                 : " Add it so the two stay equal."}
                                         </p>
                                     ) : (
                                         <p className="dosing-note">
-                                            Base B may not have been added after the last Base A ({shortB.ml} mL).
-                                            Did the Base B bottle go down?
+                                            The dosing board didn't confirm the last {gap.label} dose,
+                                            so {gap.label} may be {gap.ml} mL behind {gapOther}.
                                             {auto.nutrients && " Automatic nutrients are paused until you choose."}
                                         </p>
                                     )}
                                     <div className="dosing-match-actions">
-                                        {!shortB.certain && (
+                                        {!gap.certain && (
                                             <button
                                                 type="button"
                                                 className="dosing-button"
                                                 disabled={busy || dosing}
-                                                onClick={baseBAdded}
+                                                onClick={nutrientAdded}
                                             >
-                                                Base B was added
+                                                {gap.label} was added
                                             </button>
                                         )}
+                                        {/* The Pi works out the amount when the request arrives,
+                                            so a second click can't add it twice */}
                                         <button
                                             type="button"
                                             className="dosing-button"
                                             disabled={controlsDisabled}
-                                            onClick={() => askDose(
-                                                { id: "nutrient_b", label: "Base B" }, shortB.ml,
-                                            )}
+                                            onClick={balance}
                                         >
-                                            Add {shortB.ml} mL Base B now
+                                            Add {gap.ml} mL {gap.label} now
                                         </button>
                                     </div>
                                 </div>

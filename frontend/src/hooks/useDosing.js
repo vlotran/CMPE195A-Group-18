@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-    confirmBaseBAdded,
+    balanceNutrients,
+    confirmNutrientAdded,
     fetchDosingState,
     requestDosingCode,
     resetDosingShutoff,
@@ -58,7 +59,8 @@ export default function useDosing() {
         [runAction],
     );
     const reset = useCallback(() => runAction(resetDosingShutoff), [runAction]);
-    const baseBAdded = useCallback(() => runAction(confirmBaseBAdded), [runAction]);
+    const nutrientAdded = useCallback(() => runAction(confirmNutrientAdded), [runAction]);
+    const balance = useCallback(() => runAction(balanceNutrients), [runAction]);
 
     // dosing access. Unlike runAction, these return the error message
     // (or "" on success) so the lock box can show it next to the code field
@@ -80,7 +82,7 @@ export default function useDosing() {
     );
 
     return {
-        state, error, busy, dose, stop, setAutomatic, reset, baseBAdded,
+        state, error, busy, dose, stop, setAutomatic, reset, nutrientAdded, balance,
         requestCode, verifyCode,
     };
 }
