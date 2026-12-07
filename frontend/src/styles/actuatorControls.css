@@ -268,40 +268,6 @@
     line-height: 1.35;
 }
 
-/* NEW: fan / humidifier status under automatic control: green dot = on */
-.automatic-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    margin-top: 4px;
-}
-
-.automatic-text .automatic-status-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: rgba(var(--fg-rgb), 0.6);
-    font-size: 0.8rem;
-    font-weight: 600;
-}
-
-.automatic-text .automatic-status-item.on {
-    color: var(--accent);
-}
-
-.automatic-status-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    border: 1.5px solid rgba(var(--fg-rgb), 0.45);
-}
-
-.automatic-status-item.on .automatic-status-dot {
-    border-color: var(--accent);
-    background: var(--accent);
-    box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.7);
-}
-
 @media (max-width: 900px) {
     .camera-actuator-layout {
         grid-template-columns: minmax(0, 1fr);
