@@ -23,7 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 
 from backend.src.config.settings import settings
-from backend.src.services import auth
+from backend.src.services import auth, login_limiter
 from backend.src.services.account_emails import (
     build_email_change_code_email,
     build_email_changed_email,
@@ -386,12 +386,27 @@ async def confirm_email_change(
 @router.post("/login", response_model=LoginResponse)
 async def login(body: LoginRequest):
     """Check email + password and start a session."""
+    # Too many wrong passwords for this email recently? Refuse BEFORE checking
+    # the password, so a locked account can't keep being guessed.
+    # Unknown emails are counted too, so the reply never reveals which exist.
+    wait = login_limiter.seconds_until_allowed(body.email)
+    if wait:
+        minutes = (wait + 59) // 60
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed sign-in attempts. Try again in {minutes} min.",
+            headers={"Retry-After": str(wait)},
+        )
+
     user = await db_manager.get_user_by_email(body.email)
 
     # Same work and same message whether the email or the password is wrong
     stored = user["password_hash"] if user else auth.DUMMY_HASH
     if not auth.verify_password(body.password, stored) or user is None:
+        login_limiter.record_failure(body.email)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+
+    login_limiter.record_success(body.email)  # correct password: reset the count
 
     token = auth.new_session_token()
     await db_manager.create_session(

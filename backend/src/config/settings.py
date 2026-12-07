@@ -83,15 +83,24 @@ class Settings(BaseSettings):
     # Empty = no button (the app has no public address yet)
     dashboard_url: str = ""
 
+    # Failed-login limit, per email (see services/login_limiter.py).
+    # 10 wrong passwords in 15 minutes locks that email until the oldest one
+    # is 15 minutes old. 0 = no limit
+    login_max_failures: int = 10
+    login_window_minutes: int = 15
+
     # CORS
     allowed_origins: str = "*"
 
     @property
     def allowed_origins_list(self) -> List[str]:
         """Convert comma-separated origins to list"""
-        if self.allowed_origins == "*":
+        if self.allowed_origins.strip() == "*":
             return ["*"]
-        return [origin.strip() for origin in self.allowed_origins.split(",")]
+        # Browsers send the Origin header with no trailing slash
+        # ("https://x.vercel.app"), so "https://x.vercel.app/" in .env would never
+        # match. Strip slashes and skip empty entries (e.g. a trailing comma)
+        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
 
     # Pydantic settings config
     model_config = SettingsConfigDict(
