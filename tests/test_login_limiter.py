@@ -1,7 +1,7 @@
 # tests/test_login_limiter.py
 """
 Failed-login limit (services/login_limiter.py): counted per EMAIL, not per IP,
-so one person's typos never lock out other visitors on the same Wi-Fi
+so one person's typos never lock out other visitors on the same Wi-Fi.
 """
 
 import asyncio
