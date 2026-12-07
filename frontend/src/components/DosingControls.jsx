@@ -28,7 +28,8 @@ function loadOpen() {
  *   Automatic                         | Manual dose
  *   [switch] pH          target ...   | pH Down   [1.0] mL [Dose]
  *   [switch] Nutrients   target ...   | pH Up     [1.0] mL [Dose]
- *   status line                       | Base A+B  [2.0] mL [Dose]
+ *   status line                       | Base A    [2.0] mL [Dose]
+ *                                     | Base B    [2.0] mL [Dose]
  *   Recent doses
  *
  * Collapsible (NEW): click the "Dosing" title to hide or show the controls and
@@ -50,17 +51,13 @@ function loadOpen() {
 const MANUAL = [
     { id: "ph_down", label: "pH Down", defaultMl: 1, pumps: ["ph_down"] },
     { id: "ph_up", label: "pH Up", defaultMl: 1, pumps: ["ph_up"] },
-    { id: "nutrients", label: "Base A + B", defaultMl: 2, pumps: ["nutrient_a", "nutrient_b"] },
-    // Only for evening out Base A after extra Base B; normally use "Base A + B"
-    {
-        id: "nutrient_a", label: "Base A only", defaultMl: 2, pumps: ["nutrient_a"],
-        note: "Only to even out Base A. Base A and Base B should always go in together.",
-    },
+    { id: "nutrient_a", label: "Base A", defaultMl: 2, pumps: ["nutrient_a"] },
+    { id: "nutrient_b", label: "Base B", defaultMl: 2, pumps: ["nutrient_b"] },
 ];
 
-const BASE_A_ONLY_WARNING =
-    "Base A and Base B should always be added together in equal amounts. " +
-    "Use Base A on its own only to even it out after extra Base B.";
+// Shown under the Base A / Base B rows and in their confirm box
+const NUTRIENT_NOTE =
+    "Add Base A and Base B in equal amounts: Base A first, then Base B about a minute later.";
 
 const STATUS_LABEL = {
     sent: "Sent",
@@ -111,7 +108,6 @@ function ManualRow({ row, pumps, disabled, onDose }) {
             <span className="dosing-manual-name">
                 <strong>{row.label}</strong>
                 <small>{fmt(today)} mL in 24 h</small>
-                {row.note && <small className="dosing-manual-note">{row.note}</small>}
             </span>
             <label className="dosing-ml">
                 <input
@@ -174,13 +170,11 @@ function DosingControls() {
     const pill = !available ? ["Turned off", "off"] : online ? ["Online", "online"] : ["Offline", "offline"];
 
     const askDose = (row, ml) => {
-        const what = row.id === "nutrients"
-            ? `${ml} mL of Base A, then ${ml} mL of Base B a minute later`
-            : `${ml} mL of ${row.label}`;
+        const what = `${ml} mL of ${row.label}`;
         setConfirm({
             title: "Dose the reservoir?",
-            message: row.id === "nutrient_a"
-                ? `This adds ${what} to the reservoir. ${BASE_A_ONLY_WARNING}`
+            message: row.id.startsWith("nutrient")
+                ? `This adds ${what} to the reservoir. ${NUTRIENT_NOTE}`
                 : `This adds ${what} to the reservoir.`,
             label: "Dose",
             run: () => dose(row.id, ml),
@@ -350,6 +344,7 @@ function DosingControls() {
                                     onDose={askDose}
                                 />
                             ))}
+                            <p className="dosing-note">{NUTRIENT_NOTE}</p>
                             {gap && (
                                 <div className="dosing-match" role="status">
                                     {gap.certain ? (
