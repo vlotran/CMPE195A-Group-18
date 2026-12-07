@@ -171,19 +171,22 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 
    ![SignIn](docs/screenshots/SignInScreenshot.png)
    
-   + Dashboard:
-   
-   ![DashboardPage](docs/screenshots/Dashboard.png)
+   + Dashboard: live camera and controls, nutrient and pH dosing, sensors and 24-hour charts
 
    ![LiveCameraAndActuators](docs/screenshots/LiveCameraAndActuator.png)
+
+   ![Dosing](docs/screenshots/Dosing.png)
 
    ![SensorAndChartWidgets](docs/screenshots/SensorChartWidgets.png)
    
    + Settings:
-   ![SettingPage](/docs/screenshots/Settings.png)
+   ![SettingPage](docs/screenshots/Settings.png)
 
    + Appearance:
-   ![AppearancePage](/docs/screenshots/Appearance.png)
+   ![AppearancePage](docs/screenshots/Appearance.png)
+
+   + Account: change email, reset password, delete account
+   ![AccountPage](docs/screenshots/Account.png)
 
 ## Technical Stack
 - **Languages:** Python, JavaScript (JSX), SQL
