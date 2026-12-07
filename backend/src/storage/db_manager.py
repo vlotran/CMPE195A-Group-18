@@ -36,6 +36,8 @@ ADDED_COLUMNS = [
     # NEW: board totals at send time, to settle doses whose result never arrived
     ("dose_log", "board_ml_before", "REAL"),
     ("dose_log", "board_uptime_before", "REAL"),
+    # NEW: automatic fan/humidifier control is restored after a restart
+    ("actuator_state", "automatic_user_id", "INTEGER"),
 ]
 
 # Base A / Base B doses for get_nutrient_doses (see its docstring)
@@ -149,6 +151,7 @@ class DatabaseManager:
             "light_schedule_enabled",
             "light_start",
             "light_end",
+            "automatic_user_id",
         }
         if not updates or not updates.keys() <= allowed:
             raise ValueError("Invalid or empty actuator-state update")

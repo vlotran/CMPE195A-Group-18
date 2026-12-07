@@ -53,8 +53,11 @@ When enabled by a signed-in user, it reads that user's active profile:
   averaged. Automatic control is rejected when mock sensors are configured.
 
 The data collector evaluates control with its regular sensor-read cycle, which
-defaults to 30 seconds. Automatic mode is not restored after backend restart;
-it starts disabled. A manual fan or humidifier command disables automatic mode.
+defaults to 30 seconds. Automatic mode is saved in the database and comes back
+on after a backend restart, as long as real sensors are in use, relay hardware
+is enabled, and the user who turned it on still has an active profile. Outputs
+start OFF and the next sensor reading switches them. A manual fan or humidifier
+command disables automatic mode.
 
 The authenticated actuator API/UI provides shared manual fan, humidifier, and
 grow-light controls plus a daily grow-light schedule in the Pi's local time.

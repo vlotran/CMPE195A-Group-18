@@ -224,6 +224,9 @@ CREATE TABLE IF NOT EXISTS actuator_state (
     light_schedule_enabled BOOLEAN NOT NULL DEFAULT 0,
     light_start TEXT,
     light_end TEXT,
+    -- user whose profile automatic fan/humidifier control follows (NULL = off).
+    -- Saved so automatic control comes back on after a restart
+    automatic_user_id INTEGER,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
