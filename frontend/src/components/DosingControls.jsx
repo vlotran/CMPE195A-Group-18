@@ -1,6 +1,7 @@
 import { useState } from "react";
 import useDosing from "../hooks/useDosing.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
+import { DosingInfoButton, DosingLock, LockIcon } from "./DosingAccess.jsx";   // NEW: dosing access
 import { formatDateTime } from "../utils/time.js";
 import "../styles/actuatorControls.css";
 import "../styles/dosingControls.css";
@@ -36,6 +37,10 @@ function loadOpen() {
  * stopped. If Base B is short (the box that may pause automatic nutrients), a
  * notice also stays visible and opens the panel. The choice is remembered in
  * this browser.
+ *
+ * NEW (dosing access): while the account is locked (state.access.unlocked is
+ * false), the controls are replaced by DosingLock ("Get the code" + code
+ * field) and Stop is hidden. The (i) button at the top right explains the lock.
  *
  * The backend holds every rule and limit; this panel only shows them and
  * sends requests. It fetches its own data (like CameraWidget), so the demo
@@ -125,7 +130,10 @@ function ManualRow({ row, pumps, disabled, onDose }) {
 }
 
 function DosingControls() {
-    const { state, error, busy, dose, stop, setAutomatic, reset, baseBAdded } = useDosing();
+    const {
+        state, error, busy, dose, stop, setAutomatic, reset, baseBAdded,
+        requestCode, verifyCode,
+    } = useDosing();
     const [confirm, setConfirm] = useState(null);   // { title, message, label, run }
     const [open, setOpen] = useState(loadOpen);     // NEW: collapsed or expanded
 
@@ -147,6 +155,10 @@ function DosingControls() {
     const controlsDisabled = busy || !available || !online || shutoff || dosing;
     // Base B missing from the last pair (backend sends null while a pair is running)
     const shortB = state?.base_b_shortfall ?? null;
+
+    //locked until an admin's code is entered (admins are never locked)
+    const access = state?.access;
+    const locked = Boolean(access && !access.unlocked);
 
     const pill = !available ? ["Turned off", "off"] : online ? ["Online", "online"] : ["Offline", "offline"];
 
@@ -172,8 +184,10 @@ function DosingControls() {
     return (
         <section className="actuator-panel dosing-panel" aria-label="Nutrient and pH dosing">
             <div className="actuator-panel-heading">
-                {/* the title is the collapse button; the arrow flips when open */}
+                {/* the title is the collapse button; the arrow flips when open.
+                    NEW: plain title while locked (there is nothing to collapse) */}
                 <h2>
+                    {locked ? "Dosing" : (
                     <button
                         type="button"
                         className="dosing-toggle"
@@ -195,23 +209,43 @@ function DosingControls() {
                             </span>
                         </span>
                     </button>
+                    )}
                 </h2>
                 <div className="dosing-heading-right">
-                    <span className={`dosing-pill ${pill[1]}`}>{pill[0]}</span>
-                    <button
-                        type="button"
-                        className="dosing-button dosing-stop"
-                        disabled={!available || busy || !dosing}
-                        onClick={stop}
-                    >
-                        Stop
-                    </button>
+                    {locked
+                        ? (
+                            // NEW: padlock + "Locked" (no pill), amber like the lock box
+                            <span className="dosing-locked-tag">
+                                <LockIcon />
+                                Locked
+                            </span>
+                        )
+                        : <span className={`dosing-pill ${pill[1]}`}>{pill[0]}</span>}
+                    {/* NEW: Stop is a dosing action too, so it's hidden while locked */}
+                    {!locked && (
+                        <button
+                            type="button"
+                            className="dosing-button dosing-stop"
+                            disabled={!available || busy || !dosing}
+                            onClick={stop}
+                        >
+                            Stop
+                        </button>
+                    )}
+                    <DosingInfoButton access={access} />
                 </div>
             </div>
 
             {error && <p className="dosing-error" role="alert">{error}</p>}
 
-            {!available ? (
+            {locked ? (
+                <DosingLock
+                    access={access}
+                    busy={busy}
+                    requestCode={requestCode}
+                    verifyCode={verifyCode}
+                />
+            ) : !available ? (
                 <p className="dosing-note">{state?.block_reason || "Checking the dosing board..."}</p>
             ) : (
                 <>

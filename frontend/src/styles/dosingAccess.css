@@ -1,0 +1,216 @@
+/*dosing access (DosingAccess.jsx). Uses the same theme variables as
+   dosingControls.css, so it works in light and dark mode. */
+
+/* "Locked" in the heading: amber padlock + text, no pill */
+.dosing-locked-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #d4881c;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* lock.png as a mask in the current text color (same trick as the info icon) */
+.dosing-lock-mask {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+            mask: var(--icon) center / contain no-repeat;
+}
+
+/* (i) button: top right of the panel, same look as the sensor card icon */
+.dosing-info {
+    position: relative;     /* anchors the info panel */
+}
+
+.dosing-info-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.dosing-info-button:hover,
+.dosing-info-button[aria-expanded="true"] {
+    opacity: 1;
+    background: rgba(var(--fg-rgb), 0.1);
+}
+
+.dosing-info-button:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.dosing-info-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+            mask: var(--icon) center / contain no-repeat;
+}
+
+/* Drops down under the (i), lined up with its right edge */
+.dosing-info-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 20;
+    box-sizing: border-box;
+    width: min(360px, 85vw);
+    padding: 14px 16px;
+    border: 1px solid rgba(var(--fg-rgb), 0.12);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    text-align: left;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.dosing-info-panel h4 {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+}
+
+.dosing-info-panel h5 {
+    margin: 10px 0 4px;
+    font-size: 0.85rem;
+}
+
+.dosing-info-panel p {
+    margin: 0 0 8px;
+}
+
+.dosing-info-panel dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    margin: 0;
+}
+
+.dosing-info-panel dt {
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.dosing-info-panel dd {
+    margin: 0;
+}
+
+.dosing-info-panel dd.locked { color: #d4881c; font-weight: 600; }
+.dosing-info-panel dd.unlocked { color: #2ea043; font-weight: 600; }
+
+.dosing-info-panel ol,
+.dosing-lock-steps {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.dosing-info-panel li + li,
+.dosing-lock-steps li + li {
+    margin-top: 3px;
+}
+
+.dosing-info-small {
+    margin: 10px 0 0 !important;
+    color: rgba(var(--fg-rgb), 0.6);
+    font-size: 0.76rem;
+}
+
+/* Lock box: replaces the controls while locked (amber, like the Base B notice) */
+.dosing-lock {
+    margin-top: 4px;
+    padding: 14px 16px;
+    border: 1px solid rgba(240, 173, 78, 0.55);
+    border-radius: 12px;
+    background: rgba(240, 173, 78, 0.08);
+    text-align: left;
+    font-size: 0.86rem;
+}
+
+.dosing-lock-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.dosing-lock-head div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dosing-lock-head span {
+    color: rgba(var(--fg-rgb), 0.7);
+}
+
+/* bigger, amber padlock in the lock box. ".dosing-lock-head" in the selector
+   so it beats ".dosing-lock-head span" (the grey subtitle color) */
+.dosing-lock-head .dosing-lock-icon {
+    width: 26px;
+    height: 26px;
+    color: #d4881c;
+}
+
+.dosing-lock-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.dosing-lock-form {
+    display: flex;
+    gap: 8px;
+}
+
+.dosing-lock-form input {
+    width: 130px;
+    padding: 6px 10px;
+    border: 1px solid rgba(var(--fg-rgb), 0.25);
+    border-radius: 8px;
+    background: rgba(var(--fg-rgb), 0.05);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    letter-spacing: 0.2em;
+}
+
+.dosing-lock-form input::placeholder {
+    letter-spacing: normal;
+    color: rgba(var(--fg-rgb), 0.45);
+}
+
+.dosing-lock-message {
+    margin: 10px 0 0;
+    color: var(--text);      
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.dosing-lock-message.error {
+    color: #e04040;
+}
+
+@media (max-width: 760px) {
+    .dosing-lock-form { width: 100%; }
+    .dosing-lock-form input { flex: 1; }
+}
