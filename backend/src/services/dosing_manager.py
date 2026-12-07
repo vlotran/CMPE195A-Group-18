@@ -27,6 +27,7 @@ from backend.src.services.dosing_controller import (
     Targets,
     WaterReading,
     base_b_shortfall,
+    board_outcome,
     choose_action,
     read_water,
 )
@@ -309,6 +310,8 @@ class DosingManager:
         paused_note = ""
         if want_nutrients:
             shortfall = await self._base_b_shortfall()
+            if shortfall and not shortfall["certain"] and await self._settle_base_b_from_board(shortfall):
+                shortfall = await self._base_b_shortfall()
             if shortfall and shortfall["certain"]:
                 # The board reported exactly what went in, so fill the gap now
                 ml = min(shortfall["ml"], self._max_dose("nutrient_b"))
@@ -398,6 +401,30 @@ class DosingManager:
             return None
         return base_b_shortfall(await db_manager.get_nutrient_doses())
 
+    async def _settle_base_b_from_board(self, shortfall: dict) -> bool:
+        """Use the board's Base B total to settle an unknown Base B dose.
+
+        Only for a single unknown dose that is still the latest Base B, so a
+        later Base B can't be mistaken for it. True if the dose log changed.
+        """
+        if not (self._link and self._link.online) or len(shortfall["dose_ids"]) != 1:
+            return False
+        rows = await db_manager.get_nutrient_doses()
+        latest_b = next((r for r in rows if r["pump"] == "nutrient_b"), None)
+        if latest_b is None or latest_b["dose_id"] != shortfall["dose_ids"][0]:
+            return False
+        outcome = board_outcome(latest_b, self._link.status)
+        if outcome is None:
+            return False
+        status, delivered = outcome
+        await db_manager.update_dose(
+            latest_b["dose_id"], status, delivered,
+            f"settled from the board's Base B total ({delivered:g} mL pumped)",
+        )
+        logger.info(f"Base B dose {latest_b['dose_id']} settled from the board total: "
+                    f"{delivered:g} of {latest_b['requested_ml']:g} mL")
+        return True
+
     async def confirm_base_b_added(self) -> None:
         """A user saw the Base B bottle go down: record the unconfirmed Base B as added."""
         async with self._lock:
@@ -440,10 +467,14 @@ class DosingManager:
 
     async def _dose(self, pump, ml, source, user_id, water) -> str:
         dose_id = uuid.uuid4().hex[:12]
+        board = (self._link.status if self._link else None) or {}
+        board_pump = (board.get("pumps") or {}).get(pump) or {}
         await db_manager.log_dose({
             "dose_id": dose_id, "pump": pump, "requested_ml": round(ml, 2),
             "source": source, "user_id": user_id,
             "ph_before": water.ph, "tds_before": water.tds,
+            "board_ml_before": _as_float(board_pump.get("daily_ml")),
+            "board_uptime_before": _as_float(board.get("uptime_s")),
         })
         future = asyncio.get_running_loop().create_future()
         self._waiters[dose_id] = future

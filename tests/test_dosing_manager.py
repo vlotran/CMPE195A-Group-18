@@ -321,3 +321,103 @@ async def test_confirm_needs_an_unconfirmed_base_b(setup):
     manager, _link, _user_id, _profile = setup
     with pytest.raises(RuntimeError):
         await manager.confirm_base_b_added()
+
+
+async def log_pair_with_board(b_status="no_reply", ml=2.0, before=5.0, uptime=100):
+    """A pair whose Base B result never arrived, with the board's totals at send time."""
+    await db_manager.log_dose({"dose_id": "a1", "pump": "nutrient_a",
+                               "requested_ml": ml, "source": "auto"})
+    await db_manager.update_dose("a1", "done", ml)
+    await db_manager.log_dose({"dose_id": "b1", "pump": "nutrient_b", "requested_ml": ml,
+                               "source": "auto", "board_ml_before": before,
+                               "board_uptime_before": uptime})
+    await db_manager.update_dose("b1", b_status)
+
+
+def board_status(link, b_daily_ml, uptime=400, pumping="none"):
+    link.status = {"enabled": True, "pumping": pumping, "uptime_s": uptime,
+                   "pumps": {"nutrient_b": {"daily_ml": b_daily_ml}}}
+
+
+@pytest.mark.asyncio
+async def test_board_total_shows_base_b_went_in(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_pair_with_board()
+    board_status(link, 7.0)              # 5.0 before + the 2 mL dose
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == []            # nothing to top up
+    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+    alerts = await db_manager.get_alerts(user_id)
+    assert not any("Base B may not have been added" in a["message"] for a in alerts)
+    row = next(r for r in await db_manager.get_recent_doses() if r["dose_id"] == "b1")
+    assert row["status"] == "done" and row["delivered_ml"] == 2.0
+
+
+@pytest.mark.asyncio
+async def test_board_total_shows_base_b_never_went_in(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_pair_with_board()
+    board_status(link, 5.0)              # unchanged: the pump never ran
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == [("nutrient_b", 2.0)]
+    assert (await manager.get_state(user_id))["base_b_shortfall"] is None
+
+
+@pytest.mark.asyncio
+async def test_board_total_tops_up_a_partial_base_b(setup):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_pair_with_board()
+    board_status(link, 5.5)              # only 0.5 of 2 mL went in
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == [("nutrient_b", 1.5)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("b_daily_ml, uptime, pumping", [
+    (1.0, 400, "none"),          # 24 h total reset since the dose
+    (9.5, 400, "none"),          # rose by more than the dose
+    (7.0, 100, "none"),          # status still from when the dose was sent
+    (7.0, 400, "nutrient_b"),    # pump still running
+])
+async def test_board_total_that_cant_be_compared_still_asks(setup, b_daily_ml, uptime, pumping):
+    manager, link, user_id, profile = setup
+    ph, tds = in_range(profile)
+    await log_pair_with_board()
+    board_status(link, b_daily_ml, uptime=uptime, pumping=pumping)
+    await manager.set_automatic(ph=False, nutrients=True, user_id=user_id)
+
+    await manager.evaluate(water(ph, tds))
+    await settle(manager)
+
+    assert link.doses() == []
+    shortfall = (await manager.get_state(user_id))["base_b_shortfall"]
+    assert shortfall == {"ml": 2.0, "certain": False, "dose_ids": ["b1"]}
+
+
+@pytest.mark.asyncio
+async def test_doses_record_the_board_total_when_sent(setup):
+    manager, link, user_id, _profile = setup
+    link.status = {"enabled": True, "pumping": "none", "uptime_s": 250,
+                   "pumps": {"nutrient_a": {"daily_ml": 3.0}, "nutrient_b": {"daily_ml": 4.0}}}
+    await manager.manual_dose("nutrients", 2, user_id)
+    await settle(manager)
+
+    rows = {r["pump"]: r for r in await db_manager.get_recent_doses()}
+    assert rows["nutrient_a"]["board_ml_before"] == 3.0
+    assert rows["nutrient_b"]["board_ml_before"] == 4.0
+    assert rows["nutrient_b"]["board_uptime_before"] == 250

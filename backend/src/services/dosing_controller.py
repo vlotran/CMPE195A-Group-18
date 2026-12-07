@@ -264,3 +264,32 @@ def base_b_shortfall(rows: list[Mapping]) -> Optional[dict]:
         return None
     unknown = [r["dose_id"] for r in b_rows if r["status"] in UNCERTAIN]
     return {"ml": missing, "certain": not unknown, "dose_ids": unknown}
+
+
+def board_outcome(row: Mapping, board: Optional[Mapping]) -> Optional[tuple[str, float]]:
+    """What the board's own 24 h total says about a dose whose result never arrived.
+
+    The ESP32 adds every dose it pumps to a per-pump total that survives
+    reboots, and reports it in each status message. Comparing that total with
+    the one recorded when the dose was sent shows how much actually went in.
+    Returns (status, delivered_ml), or None when the totals can't be compared:
+    nothing was recorded, the status is from before the dose, the pump is
+    running, or the total went down (24 h reset) or rose by more than the dose.
+    """
+    before = row.get("board_ml_before")
+    uptime_before = row.get("board_uptime_before")
+    board = board or {}
+    now_ml = ((board.get("pumps") or {}).get(row["pump"]) or {}).get("daily_ml")
+    uptime_now = board.get("uptime_s")
+    if None in (before, uptime_before, now_ml, uptime_now):
+        return None
+    if (board.get("pumping") or "none") != "none":
+        return None
+    if float(uptime_now) == float(uptime_before):
+        return None     # still the status from when the dose was sent
+    requested = float(row["requested_ml"])
+    change = round(float(now_ml) - float(before), 2)
+    if change < -0.05 or change > requested + 0.1:
+        return None
+    delivered = round(max(0.0, min(change, requested)), 2)
+    return ("done" if delivered >= requested - 0.1 else "stopped"), delivered
