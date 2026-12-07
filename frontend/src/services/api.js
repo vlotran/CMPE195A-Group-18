@@ -90,7 +90,11 @@ async function fetchJSON(endpoint, options = {}) {
             clearToken();
             window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(message);
+        // NEW: callers can tell "login rejected" (401) from "Pi unreachable".
+        // A network failure (Pi off or restarting) throws before this, with no status
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
     }
 
     return response.json();

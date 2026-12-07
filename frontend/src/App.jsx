@@ -24,11 +24,16 @@ import GlassBackground from "./components/GlassBackground.jsx";
 import useDashboardData from "./hooks/useDashboardData.js";
 import useActuators from "./hooks/useActuators.js";
 
+// how often to retry checking a saved login while the Pi is unreachable
+const RETRY_MS = 5000;
+
 /**
  * App is now the sign-in gate.
  * - Shows LandingPage until someone signs in.
  * - On refresh, a saved token is checked with GET /api/auth/me, so a
- *   remembered user goes straight back to the dashboard.
+ *   remembered user goes straight back to the dashboard. If the Pi can't be
+ *   reached (off or restarting), the saved login is kept and checked again
+ *   every few seconds instead of signing out.
  * - Goes back to LandingPage on logout, or when the backend rejects the token
  *   (api.js fires AUTH_EXPIRED_EVENT, e.g. after the 6-hour session ends).
  * The dashboard itself (data polling, settings, alerts) lives in AuthedApp
@@ -41,14 +46,41 @@ function App() {
     const [checking, setChecking] = useState(() => Boolean(getToken()));
     // NEW: true right after the account was deleted -> show the "deleted" popup
     const [accountDeleted, setAccountDeleted] = useState(false);
+    // NEW: true while the saved login can't be checked because the Pi is unreachable
+    const [unreachable, setUnreachable] = useState(false);
 
-    // Restore a saved login once, on first load
+    // Restore a saved login on first load.
+    // Only a 401 (login rejected or expired) goes to the landing page. If the Pi
+    // is off or restarting, keep the saved login and retry until it answers
     useEffect(() => {
         if (!getToken()) return;
-        fetchCurrentUser()
-            .then(setUser)
-            .catch(() => setUser(null)) 
-            .finally(() => setChecking(false));
+        let cancelled = false;
+        let retryTimer;
+        const check = () => {
+            fetchCurrentUser()
+                .then((u) => {
+                    if (cancelled) return;
+                    setUnreachable(false);
+                    setUser(u);
+                    setChecking(false);
+                })
+                .catch((e) => {
+                    if (cancelled) return;
+                    if (e?.status === 401 || !getToken()) {
+                        setUnreachable(false);
+                        setUser(null);
+                        setChecking(false);
+                        return;
+                    }
+                    setUnreachable(true);
+                    retryTimer = setTimeout(check, RETRY_MS);
+                });
+        };
+        check();
+        return () => {
+            cancelled = true;
+            clearTimeout(retryTimer);
+        };
     }, []);
 
     // Backend said the token is no longer valid -> back to the landing page
@@ -74,7 +106,13 @@ function App() {
     };
 
     if (checking) {
-        return <p className="dashboard">Loading...</p>;
+        return (
+            <p className="dashboard">
+                {unreachable
+                    ? "Can't reach the garden. Retrying..."
+                    : "Loading..."}
+            </p>
+        );
     }
 
     // Show Landing Page before entering Dashboard

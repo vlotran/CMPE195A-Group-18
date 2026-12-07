@@ -38,7 +38,7 @@ class ActuatorManager:
         self._last_automatic_switch = {"fan": 0.0, "humidifier": 0.0}
 
     async def start(self) -> None:
-        """Initialize outputs OFF and start schedule evaluation."""
+        """Initialize outputs OFF, restore automatic control, start the schedule."""
         self._automatic_user_id = None
         async with self._lock:
             if settings.actuator_hardware_enabled:
@@ -59,8 +59,39 @@ class ActuatorManager:
                     }
                 )
                 logger.info("Actuator GPIO disabled by ACTUATOR_HARDWARE_ENABLED")
+            await self._restore_automatic()
         if self._schedule_task is None or self._schedule_task.done():
             self._schedule_task = asyncio.create_task(self._schedule_loop())
+
+    async def _restore_automatic(self) -> None:
+        """Turn automatic control back on if it was on before the restart.
+
+        Only when it is still safe: real sensors, relay hardware enabled, and
+        the user who turned it on still has an active profile. Otherwise the
+        saved setting is cleared and it stays off. Outputs start OFF either
+        way; the next sensor reading switches them as needed.
+        """
+        state = await db_manager.get_actuator_state()
+        user_id = state.get("automatic_user_id")
+        if user_id is None:
+            return
+        if not settings.actuator_hardware_enabled or settings.use_mock_sensors:
+            reason = "hardware disabled or mock sensors in use"
+        elif await db_manager.get_active_configuration(user_id) is None:
+            reason = f"user {user_id} has no active profile"
+        else:
+            now = asyncio.get_running_loop().time()
+            self._last_automatic_switch = {"fan": now, "humidifier": now}
+            self._automatic_user_id = user_id
+            logger.info(f"Automatic control restored for user {user_id}")
+            return
+        await self._save_automatic_user(None)
+        logger.warning(f"Automatic control not restored: {reason}")
+
+    async def _save_automatic_user(self, user_id: Optional[int]) -> None:
+        """Set who automatic control follows, in memory and in the database."""
+        self._automatic_user_id = user_id
+        await db_manager.update_actuator_state({"automatic_user_id": user_id})
 
     async def stop(self) -> None:
         """Stop schedule evaluation and de-energize/close GPIO devices."""
@@ -160,9 +191,9 @@ class ActuatorManager:
                     )
                     now = asyncio.get_running_loop().time()
                     self._last_automatic_switch = {"fan": now, "humidifier": now}
-                    self._automatic_user_id = user_id
+                    await self._save_automatic_user(user_id)
             else:
-                self._automatic_user_id = None
+                await self._save_automatic_user(None)
                 if settings.actuator_hardware_enabled:
                     self._initialize_gpio()
                     for actuator in ("fan", "humidifier"):
@@ -185,7 +216,7 @@ class ActuatorManager:
                     "Automatic control stopped: enabling user's active profile "
                     f"is unavailable (user {user_id})"
                 )
-                self._automatic_user_id = None
+                await self._save_automatic_user(None)
                 await self._set_automatic_outputs_off()
                 return
 
@@ -193,7 +224,7 @@ class ActuatorManager:
                 observation = observe_environment(readings, profile)
             except (KeyError, TypeError, ValueError) as exc:
                 logger.error(f"Automatic control stopped for invalid profile: {exc}")
-                self._automatic_user_id = None
+                await self._save_automatic_user(None)
                 await self._set_automatic_outputs_off()
                 return
 
@@ -268,8 +299,8 @@ class ActuatorManager:
 
         state_field = f"{actuator}_on"
         async with self._lock:
-            if actuator in {"fan", "humidifier"}:
-                self._automatic_user_id = None
+            if actuator in {"fan", "humidifier"} and self._automatic_user_id is not None:
+                await self._save_automatic_user(None)
             if settings.actuator_hardware_enabled:
                 self._initialize_gpio()
                 device = self._devices[actuator]
