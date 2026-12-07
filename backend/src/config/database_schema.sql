@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
     pressure REAL,
     gas_resistance INTEGER,
     air_quality TEXT,
-    aqi_score INTEGER,      -- BME680 air quality score: 1 Good, 2 Moderate, 3 Poor, 4 Unhealthy
+    aqi_score INTEGER,     
     ph REAL,
     tds_ppm REAL,           -- TDS/EC sensor: ppm on the 500 scale
     ec REAL,                -- TDS/EC sensor: mS/cm
@@ -39,7 +39,10 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,  -- case-insensitive: A@x.com == a@x.com
     password_hash TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    -- NEW: 1 once the user typed a dosing access code from an admin
+    -- (admins in ADMIN_EMAILS don't need it). Older DBs get it via ADDED_COLUMNS
+    dosing_unlocked BOOLEAN NOT NULL DEFAULT 0
 );
 
 -- One row per signed-in browser. We store a SHA-256 of the token, not the token
@@ -60,6 +63,17 @@ CREATE TABLE IF NOT EXISTS password_reset_codes (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     code_hash TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,   -- wrong guesses = 3 for now
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- NEW: dosing access codes. "Get the code" emails a 6-digit code to the
+-- admins; the user types it in to unlock dosing. One active code per user,
+-- tied to that user (a code can't unlock anyone else). Only a hash is stored
+CREATE TABLE IF NOT EXISTS dosing_access_codes (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,   -- wrong guesses so far
     expires_at DATETIME NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
