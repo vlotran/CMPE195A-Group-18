@@ -152,6 +152,9 @@ class DosingManager:
                 "status": self._status_text if auto_on else "Automatic dosing is off",
                 "ph_step_ml": settings.dosing_ph_step_ml,
                 "nutrient_step_ml": settings.dosing_nutrient_step_ml,
+                # automatic limit per pump over 24 h (the board's own limits are in "pumps")
+                "ph_daily_max_ml": settings.dosing_ph_daily_max_ml,
+                "nutrient_daily_max_ml": settings.dosing_nutrient_daily_max_ml,
                 "mix_wait_minutes": settings.dosing_mix_wait_minutes,
             },
             "shutoff": {
