@@ -83,6 +83,17 @@ class Settings(BaseSettings):
     # Empty = no button (the app has no public address yet)
     dashboard_url: str = ""
 
+    # Dosing access (services/dosing_access.py). Comma-separated admin emails.
+    # Admins can always use dosing; everyone else needs a code that "Get the
+    # code" emails to these addresses. Empty = nobody can get a code.
+    # Set on the Pi only, so the admin emails aren't in the public repo.
+    admin_emails: str = ""
+
+    @property
+    def admin_emails_list(self) -> List[str]:
+        """Lower-cased admin emails (account emails are compared case-insensitively)"""
+        return [e.strip().lower() for e in self.admin_emails.split(",") if e.strip()]
+
     # Failed-login limit, per email (see services/login_limiter.py).
     # 10 wrong passwords in 15 minutes locks that email until the oldest one
     # is 15 minutes old. 0 = no limit
