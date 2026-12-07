@@ -23,7 +23,7 @@ The dashboard is hosted on Vercel at a public URL, so it opens from any browser 
 
 - Live camera view of the plants on the dashboard (Arducam V3 camera)
 
-- User accounts: create account, sign in with 6-hour session, log out
+- User accounts: create account, sign in with 6-hour session, log out, reset a forgotten password and change email (by emailed code)
 
 - Per-user threshold profiles: every account starts with 10 example profiles (Lettuce, Tomato, Basil) and user can add, edit, delete and activate them on their own
 
@@ -40,8 +40,6 @@ The dashboard is hosted on Vercel at a public URL, so it opens from any browser 
 - CI on every push (GitHub Actions): tests, lint and build on every push; every green commit on main is deployed to the Pi automatically, with a database backup and automatic rollback if the backend doesn't come back healthy
 
 **Incomplete:**
-- Password reset ("Forgot password?") is not implemented
-- The pH sensor still uses simulated data on the Pi; BME280 and BME680 readings are live.
 - Automatic actuator control and physical relay outputs require Pi hardware and are disabled by default; mock mode cannot verify physical switching.
 - Dosing is off by default (`DOSING_ENABLED`) and needs Mosquitto on the Pi plus the ESP32 board; automatic dosing refuses to run on mock sensors.
 
@@ -199,8 +197,6 @@ A green run on `main` triggers the deploy to the Pi (`.github/workflows/deploy.y
 - **Testing / CI/CD:** pytest, ESLint, GitHub Actions, self-hosted runner + systemd on the Pi
 
 ## What's Next
-- Connect and calibrate the pH sensor so water pH readings are live on the Pi
 - Run dosing through a full growing cycle and add a water-level sensor
 - Consider push notifications for Warning and Danger alerts
-- Add email integration and password reset
 - Refine the dashboard typography and resolve the remaining font asset warnings
