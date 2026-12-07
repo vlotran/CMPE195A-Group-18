@@ -100,3 +100,33 @@ def build_email_changed_email(name: str, new_email_masked: str) -> tuple[str, st
                 "If this wasn't you, contact your system administrator right away.")
     text = f"{heading}\n\nHi {name},\n\n{message}\n"
     return f"Your {APP_NAME} email was changed", text, _html(heading, "#191970", name, message)
+
+
+def build_dosing_code_email(
+    requester_name: str, requester_email: str, code: str, hours: int
+) -> tuple[str, str, str]:
+    """
+    NEW: sent to every admin (ADMIN_EMAILS) when a user clicks "Get the code"
+    on the Dosing panel. The admin passes the code on only if they know the person.
+    The code works only for the account that asked for it.
+    """
+    heading = "DOSING ACCESS REQUEST"
+    who = f"{requester_name} ({requester_email})"
+    message = (f"{who} asked to unlock nutrient and pH dosing on the {APP_NAME}. "
+                f"If you know this person and want them to dose the reservoir, "
+                f"send them this code. It works only for their account and "
+                f"expires in {hours} hours.")
+    ignore = ("If you don't know who this is, don't share the code. "
+                "Dosing stays locked for them.")
+    text = f"{heading}\n\n{message}\n\n    {code}\n\n{ignore}\n"
+    html_body = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;color:#1f2933">'
+        f'<h2 style="margin:0 0 16px;color:#e8650a">{heading}</h2>'
+        f'<p style="margin:0 0 16px">{html.escape(message)}</p>'
+        '<p style="margin:0 0 16px;padding:12px 0;font-size:32px;font-weight:bold;'
+        'letter-spacing:8px;text-align:center;background:#f3f4f6;border-radius:8px">'
+        f'{html.escape(code)}</p>'
+        f'<p style="margin:0;color:#6b7280;font-size:13px">{html.escape(ignore)}</p>'
+        '</div>'
+    )
+    return f"Dosing access request from {requester_name}", text, html_body
