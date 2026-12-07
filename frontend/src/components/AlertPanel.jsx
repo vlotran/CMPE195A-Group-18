@@ -63,14 +63,31 @@ function AlertPanel({ open, onClose, onChanged }) {
         }
     }, []);
 
-    // Fresh list every time the panel opens
+    // When the panel opens: reset it right away, during render
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) {
+            setActionError(null);
+            setMenuOpen(false);
+            setConfirmClear(false);
+            setLoading(true);
+            setError(null);
+        }
+    }
+
+    // fetch a fresh list
     useEffect(() => {
-        if (!open) return;
-        setActionError(null);
-        setMenuOpen(false);
-        setConfirmClear(false);
-        load();
-    }, [open, load]);
+        if (!open) return undefined;
+        let active = true;
+        getAlerts({ limit: HISTORY_LIMIT })
+            .then(
+                (list) => { if (active) setAlerts(list); },
+                (e) => { if (active) setError(e.message); },
+            )
+            .finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
+    }, [open]);
 
     // Escape closes whatever is on top: the dialog, then the dropdown, then the panel
     useEffect(() => {

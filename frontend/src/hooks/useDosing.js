@@ -16,20 +16,26 @@ export default function useDosing() {
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
-    const refresh = useCallback(async () => {
-        try {
-            setState(await fetchDosingState());
-            setError("");
-        } catch (err) {
-            setError(err.message);
-        }
-    }, []);
-
+    // Poll now and every 3 s
     useEffect(() => {
-        refresh();
-        const intervalId = setInterval(refresh, 3000);
-        return () => clearInterval(intervalId);
-    }, [refresh]);
+        let active = true;
+        const poll = () => fetchDosingState().then(
+            (next) => {
+                if (!active) return;
+                setState(next);
+                setError("");
+            },
+            (err) => {
+                if (active) setError(err.message);
+            },
+        );
+        poll();
+        const intervalId = setInterval(poll, 3000);
+        return () => {
+            active = false;
+            clearInterval(intervalId);
+        };
+    }, []);
 
     const runAction = useCallback(async (action) => {
         setBusy(true);

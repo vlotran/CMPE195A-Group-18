@@ -120,22 +120,24 @@ export function DosingLock({ access, busy, requestCode, verifyCode }) {
     const [code, setCode] = useState("");
     const [message, setMessage] = useState("");      // error or "sent" note
     const [isError, setIsError] = useState(false);
-    const [now, setNow] = useState(() => Date.now());
-    const [deadline, setDeadline] = useState(0);     // when "Get the code" works again
 
-    // The server says how long to wait; count down locally between polls
+    // Resend countdown. The server sends how long to wait with every poll (3 s);
+    // between polls a 1 s timer counts down from that value.
+
+    // `tick.from` = the server value the timer started from. 
     const serverWait = access?.resend_after_seconds ?? 0;
+    const [tick, setTick] = useState({ from: serverWait, left: serverWait });
     useEffect(() => {
-        const t = Date.now();
-        setDeadline(t + serverWait * 1000);
-        setNow(t);   // same clock for both, so the countdown doesn't jump
-    }, [serverWait]);
-    const waitLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
-    useEffect(() => {
-        if (waitLeft <= 0) return undefined;
-        const id = setInterval(() => setNow(Date.now()), 1000);
+        if (serverWait <= 0) return undefined;
+        const deadline = Date.now() + serverWait * 1000;
+        const id = setInterval(() => {
+            const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            setTick({ from: serverWait, left });
+            if (left === 0) clearInterval(id);
+        }, 1000);
         return () => clearInterval(id);
-    }, [waitLeft]);
+    }, [serverWait]);
+    const waitLeft = tick.from === serverWait ? tick.left : serverWait;
 
     const canRequest = Boolean(access?.can_request);
     const requested = Boolean(access?.code_requested);
