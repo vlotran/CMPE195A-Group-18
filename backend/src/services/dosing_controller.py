@@ -178,6 +178,7 @@ class PendingCheck:
     action: str
     before: float
     dosed_at: float   # monotonic seconds
+    ml: float = 0.0   # mL per pump (for nutrients: each of Base A and Base B)
 
 
 @dataclass
@@ -186,6 +187,8 @@ class ResponseTracker:
     pending: Optional[PendingCheck] = None
     no_effect: dict = field(default_factory=lambda: {"ph": 0, "nutrients": 0})
     last_ph_action: Optional[tuple[str, float]] = None   # (action, monotonic time)
+    # A dose that worked: (action, ml, before, after), saved by the manager to learn dose sizes
+    learned: Optional[tuple[str, float, float, float]] = None
 
     def check(self, water: WaterReading) -> Optional[str]:
         """Judge the pending dose against this reading. Returns a shutoff reason or None."""
@@ -210,6 +213,8 @@ class ResponseTracker:
                         "Check the bottle levels, tubing and probe.")
         else:
             self.no_effect[loop] = 0
+            if p.ml > 0:
+                self.learned = (p.action, p.ml, p.before, after)
         return None
 
     def overshoot(self, action: str, now: float) -> Optional[str]:
@@ -222,8 +227,8 @@ class ResponseTracker:
                     "so the doses are overshooting. Lower DOSING_PH_STEP_ML or widen the pH range.")
         return None
 
-    def record(self, action: str, before: float, now: float) -> None:
-        self.pending = PendingCheck(action, before, now)
+    def record(self, action: str, before: float, now: float, ml: float = 0.0) -> None:
+        self.pending = PendingCheck(action, before, now, ml)
         if action in ("ph_up", "ph_down"):
             self.last_ph_action = (action, now)
 
@@ -231,6 +236,45 @@ class ResponseTracker:
         self.pending = None
         self.no_effect = {"ph": 0, "nutrients": 0}
         self.last_ph_action = None
+
+
+# Proportional dose size --------------------------------------------------
+# Each automatic dose that worked teaches how much 1 mL moves the reading.
+# Fewer samples than this and the fixed step is used.
+MIN_RESPONSE_SAMPLES = 2
+
+
+def effect_per_ml(samples: list[Mapping]) -> Optional[float]:
+    """Typical change per mL from earlier doses that worked, or None if too few.
+
+    samples: rows with ml, before and after for one action. The median keeps
+    one odd reading (a probe glitch, a water top-up) from skewing the size.
+    """
+    per_ml = sorted(abs(s["after"] - s["before"]) / s["ml"]
+                    for s in samples if s.get("ml") and s["ml"] > 0)
+    if len(per_ml) < MIN_RESPONSE_SAMPLES:
+        return None
+    mid = len(per_ml) // 2
+    value = per_ml[mid] if len(per_ml) % 2 else (per_ml[mid - 1] + per_ml[mid]) / 2
+    return value if value > 0 else None
+
+
+def dose_size(action: str, water: WaterReading, targets: Targets, per_ml: Optional[float],
+              *, step: float, fraction: float, largest: float) -> float:
+    """mL per pump for one automatic dose.
+
+    Aims to close `fraction` of the gap to the middle of the target range,
+    using what earlier doses did per mL. Never below half the fixed step or
+    above `largest`; the fixed step when there's nothing to learn from yet.
+    """
+    if per_ml is None:
+        return min(step, largest)
+    if action == "nutrients":
+        gap = (targets.tds_min + targets.tds_max) / 2 - (water.tds or 0)
+    else:
+        gap = abs((targets.ph_min + targets.ph_max) / 2 - (water.ph or 0))
+    ml = fraction * max(gap, 0.0) / per_ml
+    return round(min(max(ml, step / 2), largest), 1)
 
 
 # Statuses where the board pumped all or part of a dose

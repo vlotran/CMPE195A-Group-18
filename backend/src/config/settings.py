@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # and each step doses Base A, waits, then the same amount of Base B
     dosing_ph_step_ml: float = 1.0
     dosing_nutrient_step_ml: float = 2.0
+    # Proportional size: once a few automatic doses have shown how much 1 mL
+    # moves the reading, each dose aims to close this share of the gap to the
+    # middle of the target range, between half a step and these largest sizes
+    dosing_gap_fraction: float = 0.5
+    dosing_ph_max_step_ml: float = 3.0
+    dosing_nutrient_max_step_ml: float = 6.0
     # Wait after any dose before automatic dosing may act again (mixing time)
     dosing_mix_wait_minutes: float = 10.0
     # Readings in a row outside the range before automatic dosing acts

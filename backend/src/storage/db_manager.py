@@ -242,6 +242,25 @@ class DatabaseManager:
             )
             return [dict(row) for row in await cursor.fetchall()]
 
+    async def add_dose_response(self, action: str, ml: float, before: float, after: float) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "INSERT INTO dose_response (action, ml, before, after) VALUES (?, ?, ?, ?)",
+                (action, ml, before, after),
+            )
+            await db.commit()
+
+    async def get_dose_responses(self, action: str, limit: int = 5) -> List[Dict]:
+        """The latest responses to this action from the last 14 days, newest first."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                "SELECT * FROM dose_response WHERE action = ? "
+                "AND created_at >= datetime('now', '-14 day') ORDER BY id DESC LIMIT ?",
+                (action, limit),
+            )
+            return [dict(row) for row in await cursor.fetchall()]
+
     async def get_doses_last_24h(self) -> List[Dict]:
         """Every dose from the last 24 h, newest first (the dashboard's dose list)."""
         async with aiosqlite.connect(self.db_path) as db:

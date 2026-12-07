@@ -28,6 +28,8 @@ from backend.src.services.dosing_controller import (
     WaterReading,
     board_outcome,
     choose_action,
+    dose_size,
+    effect_per_ml,
     nutrient_imbalance,
     read_water,
 )
@@ -302,6 +304,10 @@ class DosingManager:
             return
 
         reason = self._tracker.check(water)
+        if self._tracker.learned is not None:
+            action_done, ml_done, before_done, after_done = self._tracker.learned
+            self._tracker.learned = None
+            await db_manager.add_dose_response(action_done, ml_done, before_done, after_done)
         if reason:
             await self._shutoff(reason, state["auto_user_id"])
             return
@@ -359,21 +365,34 @@ class DosingManager:
             await self._shutoff(overshoot, state["auto_user_id"])
             return
 
+        ml = await self._dose_size(action, water, targets)
         if action == "nutrients":
-            steps = [("nutrient_a", settings.dosing_nutrient_step_ml),
-                     ("nutrient_b", settings.dosing_nutrient_step_ml)]
+            steps = [("nutrient_a", ml), ("nutrient_b", ml)]
             before = water.tds
         else:
-            steps = [(action, settings.dosing_ph_step_ml)]
+            steps = [(action, ml)]
             before = water.ph
 
         if await self._over_auto_limit(steps, state["auto_user_id"]):
             return
 
-        self._tracker.record(action, before, now)
+        self._tracker.record(action, before, now, ml)
         self._streaks.reset()
-        self._status_text = f"Dosing: {why}"
+        self._status_text = f"Dosing {ml:g} mL: {why}"
         self._start_sequence(steps, "auto", state["auto_user_id"])
+
+    async def _dose_size(self, action: str, water: WaterReading, targets: Targets) -> float:
+        """mL per pump for an automatic dose, sized to the gap once earlier doses show the effect."""
+        if action == "nutrients":
+            step = settings.dosing_nutrient_step_ml
+            largest = min(settings.dosing_nutrient_max_step_ml,
+                          self._max_dose("nutrient_a"), self._max_dose("nutrient_b"))
+        else:
+            step = settings.dosing_ph_step_ml
+            largest = min(settings.dosing_ph_max_step_ml, self._max_dose(action))
+        per_ml = effect_per_ml(await db_manager.get_dose_responses(action))
+        return dose_size(action, water, targets, per_ml, step=step,
+                         fraction=settings.dosing_gap_fraction, largest=largest)
 
     async def _over_auto_limit(self, steps: list, user_id: Optional[int]) -> bool:
         """True (and pauses with a warning) if these steps would pass a 24 h automatic limit."""
